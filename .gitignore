@@ -9,7 +9,7 @@ wheels/
 # Virtual environments
 .venv
 
-# Papers, proposal and planning documents
+# Paper, proposal and review samples
 /documents/
 
 # Downloaded datasets and models
