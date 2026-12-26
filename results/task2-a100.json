@@ -1,0 +1,257 @@
+{
+  "setup": {
+    "gpu": "NVIDIA A100-SXM4-40GB",
+    "torch": "2.14.1+cu130",
+    "transformers": "5.27.1",
+    "general": [
+      "IFM/K2-Horizon-7B",
+      "5f69be4e0de6f98024536b997f19ec19b547d852"
+    ],
+    "runtime": [
+      "IFM/K2-Horizon-0.9B",
+      "d667db32e733f611f7451679bda97bbd1baa710f"
+    ],
+    "four_bit": false,
+    "seed": 0,
+    "commit": "1507536d74a34cea2faa0bf56b89833f335f78a0"
+  },
+  "checks": [
+    {
+      "check": "alpha=0 leaves G bit-identical",
+      "passed": true
+    },
+    {
+      "check": "G has no trainable parameters",
+      "passed": true,
+      "trainable": 0
+    },
+    {
+      "check": "bridge size",
+      "passed": null,
+      "million": 91.3
+    },
+    {
+      "check": "cache agrees (plain G)",
+      "passed": true,
+      "relative_error": 0.00982,
+      "same_top_token": 1.0
+    },
+    {
+      "check": "cache agrees (G reading Z)",
+      "passed": true,
+      "relative_error": 0.00964,
+      "same_top_token": 0.9375
+    },
+    {
+      "check": "generate uses the cache correctly",
+      "passed": true,
+      "same_token": 0.96
+    },
+    {
+      "check": "gradient reaches C and P\u2193 (gates at 0.0)",
+      "passed": true
+    },
+    {
+      "check": "gradient reaches every gate (gates at 0.0)",
+      "passed": true,
+      "alpha_grads": [
+        "2.6e-03",
+        "-1.3e-03",
+        "-1.1e-03",
+        "-1.3e-03"
+      ]
+    },
+    {
+      "check": "C\u2191 gradient is zero (gates at 0.0)",
+      "passed": true
+    },
+    {
+      "check": "gradient reaches LoRA (gates at 0.0)",
+      "passed": true
+    },
+    {
+      "check": "frozen weights get no gradient (gates at 0.0)",
+      "passed": true
+    },
+    {
+      "check": "gradient reaches C and P\u2193 (gates at 0.1)",
+      "passed": true
+    },
+    {
+      "check": "gradient reaches every gate (gates at 0.1)",
+      "passed": true,
+      "alpha_grads": [
+        "9.0e-04",
+        "-2.0e-03",
+        "-1.0e-03",
+        "-1.8e-03"
+      ]
+    },
+    {
+      "check": "C\u2191 gradient is nonzero (gates at 0.1)",
+      "passed": true
+    },
+    {
+      "check": "gradient reaches LoRA (gates at 0.1)",
+      "passed": true
+    },
+    {
+      "check": "frozen weights get no gradient (gates at 0.1)",
+      "passed": true
+    },
+    {
+      "check": "cost of one pass, batch 1",
+      "passed": null,
+      "tokens": "512+512",
+      "peak_GB": 24.26,
+      "seconds": 0.28
+    },
+    {
+      "check": "P\u2193 carries the rule to the runtime",
+      "passed": true,
+      "accuracy": 1.0,
+      "accuracy_with_swapped_vectors": 0.0,
+      "loss": "6.35 -> 0.0000",
+      "seconds": 10.1
+    },
+    {
+      "check": "C\u2191 carries the memory to G",
+      "passed": true,
+      "accuracy": 1.0,
+      "accuracy_with_swapped_vectors": 0.0,
+      "loss": "3.42 -> 0.0000",
+      "seconds": 18.1
+    },
+    {
+      "check": "gates moved",
+      "passed": null,
+      "alpha": [
+        -0.115,
+        -0.144,
+        -0.169,
+        0.17
+      ]
+    },
+    {
+      "check": "4-bit G starts here",
+      "passed": null,
+      "GPU_GB": 29.34
+    },
+    {
+      "check": "alpha=0 leaves G bit-identical",
+      "passed": true
+    },
+    {
+      "check": "G has no trainable parameters",
+      "passed": true,
+      "trainable": 0
+    },
+    {
+      "check": "bridge size",
+      "passed": null,
+      "million": 91.3
+    },
+    {
+      "check": "cache agrees (plain G)",
+      "passed": true,
+      "relative_error": 0.0116,
+      "same_top_token": 0.875
+    },
+    {
+      "check": "cache agrees (G reading Z)",
+      "passed": true,
+      "relative_error": 0.01319,
+      "same_top_token": 1.0
+    },
+    {
+      "check": "generate uses the cache correctly",
+      "passed": true,
+      "same_token": 1.0
+    },
+    {
+      "check": "gradient reaches C and P\u2193 (gates at 0.0)",
+      "passed": true
+    },
+    {
+      "check": "gradient reaches every gate (gates at 0.0)",
+      "passed": true,
+      "alpha_grads": [
+        "-6.5e-02",
+        "8.5e-02",
+        "-4.8e-02",
+        "5.1e-02"
+      ]
+    },
+    {
+      "check": "C\u2191 gradient is zero (gates at 0.0)",
+      "passed": true
+    },
+    {
+      "check": "gradient reaches LoRA (gates at 0.0)",
+      "passed": true
+    },
+    {
+      "check": "frozen weights get no gradient (gates at 0.0)",
+      "passed": true
+    },
+    {
+      "check": "gradient reaches C and P\u2193 (gates at 0.1)",
+      "passed": true
+    },
+    {
+      "check": "gradient reaches every gate (gates at 0.1)",
+      "passed": true,
+      "alpha_grads": [
+        "-5.6e-02",
+        "6.1e-02",
+        "-3.6e-02",
+        "3.1e-02"
+      ]
+    },
+    {
+      "check": "C\u2191 gradient is nonzero (gates at 0.1)",
+      "passed": true
+    },
+    {
+      "check": "gradient reaches LoRA (gates at 0.1)",
+      "passed": true
+    },
+    {
+      "check": "frozen weights get no gradient (gates at 0.1)",
+      "passed": true
+    },
+    {
+      "check": "cost of one pass, batch 1",
+      "passed": null,
+      "tokens": "512+512",
+      "peak_GB": 33.03,
+      "seconds": 0.34
+    },
+    {
+      "check": "P\u2193 carries the rule to the runtime",
+      "passed": true,
+      "accuracy": 1.0,
+      "accuracy_with_swapped_vectors": 0.0,
+      "loss": "9.10 -> 0.0000",
+      "seconds": 9.6
+    },
+    {
+      "check": "C\u2191 carries the memory to G",
+      "passed": true,
+      "accuracy": 1.0,
+      "accuracy_with_swapped_vectors": 0.0,
+      "loss": "3.23 -> 0.0000",
+      "seconds": 26.8
+    },
+    {
+      "check": "gates moved",
+      "passed": null,
+      "alpha": [
+        -0.135,
+        -0.143,
+        -0.148,
+        0.145
+      ]
+    }
+  ]
+}
