@@ -1,6 +1,6 @@
 # Implementation plan: frozen general mind with swappable domain runtimes
 
-Date: 26 December 2026. Status: task 1 is done; task 2 is next.
+Date: 26 December 2026. Status: tasks 1 and 2 are done; task 3 is next.
 Source: `documents/hiyerarsik_birlesim_tr_v2_duzeltilmis.pdf` (5 November 2026 revision). The proposal PDF was not used.
 Training location: Google Colab. The Mac is only for writing code and running small tests.
 
@@ -58,11 +58,13 @@ Trained: `P↓`, `C↑`, the cross-attention blocks, `A`, and per runtime the ev
 | `R` (attempts), `τ` | 3, 0.5; `τ` tuned on validation data, `R` reviewed after task 5 | [Choice] Each retry adds a pass through G and the runtime |
 | Local test models | Tiny random-weight K2-Horizon models built from the real code with small configs | Only to check that code runs, never for results |
 
-**Bridge size.** With attention width 1024 throughout, the four reading blocks need 67.1M parameters and `P↓` and `C↑` 11.5M each. That is about 90M, 1.0% of G, at the low end of the paper's 1–2%. The small acceptance head is extra.
+**Bridge size.** With attention width 1024 throughout, the four reading blocks need 67.1M parameters, `P↓` 16.8M and `C↑` 7.3M, following Eq. 5 and 6 as written. With the small acceptance head and layer norms the total is 91.3M, 1.0% of G, at the low end of the paper's 1–2%.
 
 **4-bit rules.** Load the original weights in 4-bit; do not use the ready-made GGUF or FP8 files, which are meant for inference. Gradients pass through the frozen 4-bit layers to the bridges. Every arm, including B0, uses the same 4-bit G. Run B0 once in 16-bit to report what 4-bit costs. The bridges and runtimes stay in 16-bit or higher.
 
 **Custom code.** Both K2-Horizon models need `trust_remote_code=True`, so the revisions above are pinned. With the installed library version, `output_hidden_states=True` returned an empty list for the 0.9B model. Read layer outputs with forward hooks instead.
+
+**Cache problem.** `transformers` 5.24.1 and 5.27.1 pass the generation cache as `cache`, but the K2-Horizon code only knows `past_key_values` and ignores the new name. `generate` then forgets everything before the last token and shows no error. Version 5.4.0 is not affected. `models.py` renames the argument, so always load K2-Horizon through it.
 
 **Shared runtime base.** Code and math use the same base weights, so swapping them changes the adapter, encoder and controller, not the whole model. State this when reporting K4. K2-Horizon also publishes code and math expert checkpoints (`rl_code2`, `rl_math2b`), but this plan does not use them.
 
@@ -172,7 +174,11 @@ No code from the datasets, the tasks or a model is run in this task.
 - Implement Eq. 5–8. Attach reading blocks to G with forward hooks.
 - *Done when:* with `α = 0`, G's output is bit-identical to the original; G gets no gradients; generation with and without cache agrees; the parameter count is within 1–2% of G.
 - Add `bitsandbytes` to the project and repeat the checks on Colab with the real 4-bit G. Also load the real 0.9B runtime and check that gradients reach `C` and its LoRA adapter. Record peak memory for one forward and backward pass.
-- The first three checks already passed locally on a tiny random-weight K2-Horizon-7B in full precision. 4-bit loading and the real weights are **untested**.
+- **Result (26 December 2026, A100 40 GB, seed 0): all checks passed** with the real weights, with G in 16-bit and in 4-bit. See `results/task2-a100.json`. Reproduce with `notebooks/colab.ipynb`.
+  - Cached and uncached logits differ by about 1% from rounding, with and without reading `Z`. They are bit-identical only on the tiny 32-bit models.
+  - One forward and backward pass with 512 + 512 tokens and batch 1 peaked at 24.3 GB and took 0.28 s with G in 16-bit. In 4-bit it took 0.34 s. Its 33.0 GB peak includes the 16-bit G that was still loaded; without it, about 15 GB is estimated, not measured.
+  - Wiring test: after overfitting four examples, each bridge gave 4 of 4 correct answers, and 0 of 4 with swapped vectors. This does not show that the method generalises.
+  - From the same start, gradients and first losses differed clearly between 16-bit and 4-bit, so bridges trained with one should not be assumed to work with the other.
 - At `α = 0` only `α` itself receives a gradient on the first step. This is normal, but `α` must be logged to confirm it moves.
 
 **3. Slot memory and rule controller** (`memory.py`, `controller.py`)
@@ -300,7 +306,8 @@ Reduce seeds from three to one for tier 3 before dropping it. Report anything dr
 1. **Multi-step constraint tasks (task 1): approved** on 26 December 2026. They are part of task 1.
 2. **Teacher model for AS5: an open model on Colab.** This is the working choice. Pick the exact model at task 12, based on the GPU available then.
 3. **Colab plan and monthly budget: open.** Decide after task 5's measurements. This sets how much of section 8 is realistic.
-4. **Feedback loop: approved** on 26 December 2026. A rejection is always retried, checks run before the summary, and R sees its previous output and error (section 3, items 3 and 4).
+4. **Precision of G: open.** 16-bit fits on the A100 and was slightly faster; an L4 needs 4-bit. Section 2 still says 4-bit. Choose one before stage 2 and keep it in every arm.
+5. **Feedback loop: approved** on 26 December 2026. A rejection is always retried, checks run before the summary, and R sees its previous output and error (section 3, items 3 and 4).
 
 ## Sources for facts outside the paper
 

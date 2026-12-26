@@ -1,0 +1,144 @@
+import pytest
+import torch
+
+from capstone.bridge import Bridges, prepend
+from capstone.contract import Sizes
+from capstone.general_mind import GeneralMind, reading_positions
+from capstone.models import GENERAL, RUNTIME, tiny
+
+SIZES = Sizes(general=64, runtime=32, width=32, heads=4)
+IDS = torch.arange(1, 21).reshape(2, 10)
+MASK = torch.ones_like(IDS)
+
+
+@pytest.fixture
+def bridges():
+    torch.manual_seed(0)
+    return Bridges(SIZES)
+
+
+@pytest.fixture
+def general(bridges):
+    return GeneralMind(tiny(GENERAL, hidden=64, layers=8), bridges.reading)
+
+
+def summary(bridges):
+    torch.manual_seed(1)
+    return bridges.up(torch.randn(2, SIZES.slots, SIZES.runtime), torch.randn(2, SIZES.runtime))
+
+
+def open_gates(bridges, value=0.5):
+    with torch.no_grad():
+        for block in bridges.reading:
+            block.alpha.fill_(value)
+
+
+def test_shapes(bridges, general):
+    z, z_delta = summary(bridges)
+    assert z.shape == (2, SIZES.summary, SIZES.general)
+    assert z_delta.shape == (2, SIZES.general)
+    h, h_mean = general.think(IDS, MASK)
+    assert bridges.down(h).shape == (2, SIZES.decision, SIZES.runtime)
+    assert bridges.accept(h_mean, z_delta).shape == (2,)
+
+
+def test_real_size_is_one_to_two_percent_of_the_general_mind():
+    with torch.device("meta"):
+        size = sum(p.numel() for p in Bridges(Sizes()).parameters())
+    assert 0.01 <= size / 8_999_178_240 <= 0.02
+
+
+def test_reading_layers_are_evenly_spaced_and_leave_layers_after_them():
+    assert reading_positions(36, 4) == [6, 13, 21, 28]
+
+
+def test_closed_gates_leave_the_output_bit_identical(bridges, general):
+    z, _ = summary(bridges)
+    before = general.model(IDS).logits
+    with general.reading(z):
+        assert torch.equal(general.model(IDS).logits, before)
+    open_gates(bridges)
+    with general.reading(z):
+        assert not torch.equal(general.model(IDS).logits, before)
+    assert torch.equal(general.model(IDS).logits, before)
+
+
+def test_only_the_gates_learn_on_the_first_step_and_g_never_does(bridges, general):
+    def backward():
+        bridges.zero_grad()
+        with general.reading(summary(bridges)[0]):
+            general.model(IDS).logits.logsumexp(-1).sum().backward()
+
+    backward()
+    assert all(b.alpha.grad != 0 for b in bridges.reading)
+    assert bridges.up.queries.grad.abs().sum() == 0
+    open_gates(bridges)
+    backward()
+    assert bridges.up.queries.grad.abs().sum() > 0
+    assert all(p.grad is None and not p.requires_grad for p in general.model.parameters())
+
+
+@pytest.mark.parametrize("name", [GENERAL, RUNTIME])
+@pytest.mark.parametrize("seed", range(3))
+def test_plain_generation_agrees_with_and_without_cache(name, seed):
+    model = tiny(name, hidden=64, layers=4, seed=seed).eval()
+    options = {"attention_mask": MASK, "max_new_tokens": 12, "do_sample": False, "eos_token_id": None}
+    cached = model.generate(IDS, use_cache=True, **options)
+    assert torch.equal(cached, model.generate(IDS, use_cache=False, **options))
+
+
+def test_generation_agrees_with_and_without_cache_while_reading(bridges, general):
+    open_gates(bridges)
+    options = {"attention_mask": MASK, "max_new_tokens": 12, "do_sample": False, "eos_token_id": None}
+    with general.reading(summary(bridges)[0]):
+        cached = general.model.generate(IDS, use_cache=True, **options)
+        assert torch.equal(cached, general.model.generate(IDS, use_cache=False, **options))
+
+
+def test_the_decision_depends_on_what_g_read(bridges, general):
+    open_gates(bridges)
+    first = bridges.down(general.think(IDS, MASK)[0])
+    with general.reading(summary(bridges)[0]):
+        assert not torch.allclose(bridges.down(general.think(IDS, MASK)[0]), first)
+
+
+def test_padding_side_does_not_change_which_token_is_last(general):
+    alone, _ = general.think(IDS[:1], MASK[:1])
+    padding = torch.zeros(1, 3, dtype=torch.long)
+    for order in (1, -1):
+        ids = torch.cat([IDS[:1], padding][::order], dim=1)
+        mask = torch.cat([MASK[:1], padding][::order], dim=1)
+        assert torch.allclose(general.think(ids, mask)[0], alone, atol=1e-4)
+
+
+def test_gradient_reaches_the_down_bridge_through_the_frozen_runtime(bridges, general):
+    runtime = tiny(RUNTIME, hidden=32, layers=2).requires_grad_(False)
+    decision = bridges.down(general.think(IDS, MASK)[0])
+    embeds, mask = prepend(decision, runtime.get_input_embeddings()(IDS), MASK)
+    assert embeds.shape == (2, SIZES.decision + 10, SIZES.runtime) and mask.shape == embeds.shape[:2]
+    runtime(inputs_embeds=embeds, attention_mask=mask).logits.logsumexp(-1).sum().backward()
+    assert bridges.down.inner.weight.grad.abs().sum() > 0
+    assert all(p.grad is None for p in runtime.parameters())
+
+
+def test_gradient_checkpointing_gives_the_same_gradients(bridges, general):
+    open_gates(bridges)
+
+    def gradient():
+        bridges.zero_grad()
+        with general.reading(summary(bridges)[0]):
+            general.model(IDS, use_cache=False).logits.logsumexp(-1).sum().backward()
+        return bridges.up.queries.grad.clone()
+
+    plain = gradient()
+    general.model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
+    general.model.train()
+    assert torch.allclose(gradient(), plain, rtol=1e-4, atol=1e-6)
+
+
+def test_detaching_restores_the_original_model(bridges, general):
+    open_gates(bridges)
+    before = general.model(IDS).logits
+    general.detach()
+    with general.reading(summary(bridges)[0]):
+        assert torch.equal(general.model(IDS).logits, before)
