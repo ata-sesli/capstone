@@ -32,12 +32,15 @@ class UpBridge(nn.Module):
     """C↑ (Eq. 6): learned queries compress the memory and the event vector.
 
     M [B, K, d_R] and u [B, d_R] -> Z [B, n, d_G] and z_delta [B, d_G]. The last query makes z_delta.
+    Each slot row gets its own learned mark, so G can tell which slot holds what (without it, shuffling the slots
+    leaves Z unchanged). The queries start at scale 1 so that the summary vectors do not start out almost equal.
     """
 
     def __init__(self, sizes: Sizes):
         super().__init__()
         self.heads = sizes.heads
-        self.queries = nn.Parameter(torch.randn(sizes.summary + 1, sizes.width) * 0.02)
+        self.queries = nn.Parameter(torch.randn(sizes.summary + 1, sizes.width))
+        self.slot_marks = nn.Parameter(torch.randn(sizes.slots, sizes.runtime) * 0.02)
         self.event_mark = nn.Parameter(torch.zeros(sizes.runtime))  # tells the event apart from a slot
         self.norm = nn.LayerNorm(sizes.runtime)
         self.key = nn.Linear(sizes.runtime, sizes.width, bias=False)
@@ -45,7 +48,8 @@ class UpBridge(nn.Module):
         self.out = nn.Linear(sizes.width, sizes.general, bias=False)
 
     def forward(self, memory: Tensor, event: Tensor) -> tuple[Tensor, Tensor]:
-        rows = torch.cat([memory.float(), (event.float() + self.event_mark).unsqueeze(1)], dim=1)
+        slots = memory.float() + self.slot_marks
+        rows = torch.cat([slots, (event.float() + self.event_mark).unsqueeze(1)], dim=1)
         rows = self.norm(rows)
         queries = self.queries.expand(len(rows), -1, -1)
         out = self.out(_attend(queries, self.key(rows), self.value(rows), self.heads))
