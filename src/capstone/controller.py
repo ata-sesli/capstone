@@ -11,25 +11,23 @@ from dataclasses import dataclass, field
 
 from torch import Tensor
 
-from capstone.memory import Proposal, SlotMemory
+from capstone.contract import CodeEvent, Entity, MathEvent, Step
+from capstone.memory import LAYOUTS, Proposal, SlotMemory
 
-
-@dataclass(frozen=True, order=True)
-class Entity:
-    kind: str  # a slot type of the domain
-    name: str
+__all__ = [
+    "CodeEvent",
+    "Entity",
+    "MathEvent",
+    "Step",
+    "code_candidates",
+    "code_graph",
+    "math_candidates",
+    "rule_proposal",
+    "select",
+]
 
 
 # ---------------------------------------------------------------- code
-
-
-@dataclass(frozen=True)
-class CodeEvent:
-    source: str  # the whole module after the change
-    changed: tuple[str, ...]  # functions or classes the attempt changed
-    tests: tuple[str, ...] = ()  # public test statements, such as "assert f(1) == 2"
-    failed: tuple[str, ...] = ()  # the tests among them that failed
-    error: str = ""  # error text from the public check, if any
 
 
 @dataclass
@@ -53,7 +51,11 @@ def _called_names(node: ast.AST) -> set[str]:
 
 
 def code_graph(source: str) -> CodeGraph:
-    """Raises SyntaxError if the source does not parse."""
+    """Raises SyntaxError if the source does not parse.
+
+    Names are not qualified: two functions or methods with the same name count as one symbol. Calling a class
+    (creating an instance) counts as a call to it.
+    """
     tree = ast.parse(source)
     graph = CodeGraph()
     definitions = []
@@ -67,7 +69,7 @@ def code_graph(source: str) -> CodeGraph:
             graph.functions.add(node.name)
             definitions.append(node)
     for node in definitions:
-        callees = (_called_names(node) & graph.functions) - {node.name}
+        callees = (_called_names(node) & (graph.functions | graph.classes)) - {node.name}
         if callees:
             graph.calls[node.name] |= callees
     return graph
@@ -145,20 +147,6 @@ def code_candidates(event: CodeEvent) -> list[Entity]:
 # ---------------------------------------------------------------- mathematics
 
 
-@dataclass(frozen=True)
-class Step:
-    id: str
-    kind: str  # assumption, definition, identity, derivation or subgoal
-    uses: tuple[str, ...] = ()  # ids of the steps it depends on
-
-
-@dataclass(frozen=True)
-class MathEvent:
-    steps: tuple[Step, ...]  # the whole derivation so far
-    changed: tuple[str, ...]  # ids of the steps the attempt added or changed
-    failed: tuple[str, ...] = ()  # ids of steps whose public check failed
-
-
 def math_candidates(event: MathEvent) -> list[Entity]:
     """The changed steps, every step that depends on them (transitively), and the dependency summary slot."""
     kinds = {step.id: step.kind for step in event.steps}
@@ -166,7 +154,8 @@ def math_candidates(event: MathEvent) -> list[Entity]:
     for step in event.steps:
         for used in step.uses:
             dependents[used].add(step.id)
-    affected = _distances(event.changed, dependents)
+    known = [step_id for step_id in event.changed if step_id in kinds]  # ids from R may be wrong; ignore them
+    affected = _distances(known, dependents)
     failed = set(event.failed)
     ranked: dict[Entity, tuple[int, int]] = {}
     for step_id, distance in affected.items():
@@ -175,7 +164,7 @@ def math_candidates(event: MathEvent) -> list[Entity]:
     for step_id in failed - set(affected):
         if step_id in kinds:
             ranked[Entity(kinds[step_id], step_id)] = (FAILED, 0)
-    if any(dependents.get(step_id) for step_id in event.changed):
+    if any(dependents.get(step_id) for step_id in known):
         ranked[Entity("dependency", "dependencies")] = (CALL, 0)
     return _ordered(ranked)
 
@@ -188,15 +177,26 @@ def _ordered(ranked: dict[Entity, tuple[int, int]]) -> list[Entity]:
     return sorted(ranked, key=lambda e: (*ranked[e], e.kind, e.name))
 
 
-def select(candidates: list[Entity], k_s: int) -> list[Entity]:
-    return candidates[:k_s]
+def select(candidates: list[Entity], k_s: int, capacity: dict[str, int] | None = None) -> list[Entity]:
+    """The first k_s candidates. With `capacity` (slots per type), a candidate whose type is already full is skipped,
+    so the result always fits into the memory."""
+    if capacity is None:
+        return candidates[:k_s]
+    chosen, used = [], defaultdict(int)
+    for entity in candidates:
+        if len(chosen) == k_s:
+            break
+        if used[entity.kind] < capacity.get(entity.kind, 0):
+            chosen.append(entity)
+            used[entity.kind] += 1
+    return chosen
 
 
 def rule_proposal(memory: SlotMemory, candidates: list[Entity], content: Callable[[Entity], Tensor]) -> Proposal:
     """A4 writer: set the first k_s candidate slots to `content(entity)`. The delta is the difference, so a slot that
     already holds that content gets a zero delta. A new entity's row is cleared first, so its delta is the content."""
     entries = []
-    for entity in select(candidates, memory.k_s):
+    for entity in select(candidates, memory.k_s, LAYOUTS[memory.domain]):
         target = content(entity)
         row = memory.slot_of(entity.kind, entity.name)
         entries.append((entity.kind, entity.name, target if row is None else target - memory.values[row]))

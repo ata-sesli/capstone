@@ -46,6 +46,9 @@ class SlotMemory:
 
     def propose(self, entries: Iterable[tuple[str, str, Tensor]]) -> Proposal:
         """Find a row for each (type, name, delta). Changes nothing."""
+        entries = list(entries)
+        # Rows of entities already stored are reserved first, so that a new entity cannot take one of them.
+        reserved = [row for kind, name, _ in entries if (row := self.slot_of(kind, name)) is not None]
         rows, names, deltas, fresh = [], [], [], []
         seen = set()
         for kind, name, change in entries:
@@ -60,9 +63,7 @@ class SlotMemory:
                 raise ValueError(f"delta for {kind} {name!r} is not finite")
             row = self.slot_of(kind, name)
             if row is None:
-                row = self._free_row(kind, taken=rows)
-            if row in rows:
-                raise ValueError(f"{kind} {name!r} would write row {row} twice")
+                row = self._free_row(kind, taken=rows + reserved)
             rows.append(row)
             names.append(name)
             deltas.append(change.detach().to(self.values.dtype).clone())
@@ -73,7 +74,7 @@ class SlotMemory:
         return Proposal(tuple(rows), tuple(names), stacked, tuple(fresh), self.step)
 
     def _free_row(self, kind: str, taken: list[int]) -> int:
-        """An empty row of this type, or else the least recently used one. Rows already in the proposal are skipped."""
+        """An empty row of this type, or else the least recently used one. Rows in `taken` are skipped."""
         candidates = [r for r, k in enumerate(self.types) if k == kind and r not in taken]
         if not candidates:
             raise ValueError(f"no {kind} row left for this proposal")

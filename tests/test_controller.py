@@ -154,3 +154,52 @@ def test_rule_proposal_writes_the_content_into_at_most_k_s_slots():
     # Writing the same content again is a zero delta: the slot stays where it is.
     again = rule_proposal(memory, found, content)
     assert all(torch.equal(d, torch.zeros(4)) for d in again.deltas)
+
+
+# Issue #5
+
+
+def test_rule_proposal_fits_each_type_into_its_own_slots():
+    source = "class A:\n    pass\n\n\nclass B:\n    pass\n"
+    found = code_candidates(CodeEvent(source=source, changed=("A", "B")))
+    memory = SlotMemory("code", dim=4, k_s=3)
+    proposal = rule_proposal(memory, found, lambda entity: torch.ones(4))
+    assert [memory.types[r] for r in proposal.rows].count("type") == 1  # "type" has one slot
+    assert Entity("module", "module") in [Entity(memory.types[r], n) for r, n in zip(proposal.rows, proposal.names)]
+
+    steps = (Step("a", "assumption"), Step("b", "assumption"), Step("c", "assumption"), Step("d", "definition"))
+    found = math_candidates(MathEvent(steps=steps, changed=("a", "b", "c", "d")))
+    memory = SlotMemory("math", dim=4, k_s=3)
+    proposal = rule_proposal(memory, found, lambda entity: torch.ones(4))
+    kinds_written = [memory.types[r] for r in proposal.rows]
+    assert kinds_written.count("assumption") == 2 and "definition" in kinds_written
+
+
+def test_select_with_capacity_skips_what_does_not_fit_and_keeps_the_order():
+    found = [Entity("type", "A"), Entity("type", "B"), Entity("symbol", "f"), Entity("module", "module")]
+    assert select(found, 3, capacity={"type": 1, "symbol": 4, "module": 1}) == [found[0], found[2], found[3]]
+
+
+def test_unknown_math_step_ids_are_ignored():
+    assert math_candidates(MathEvent(steps=DERIVATION, changed=("zzz",))) == []
+    found = math_candidates(MathEvent(steps=DERIVATION, changed=("i1", "zzz"), failed=("yyy",)))
+    assert found == [Entity("identity", "i1")]
+
+
+def test_code_that_creates_a_changed_class_is_affected():
+    source = "class Order:\n    pass\n\n\ndef make():\n    return Order()\n"
+    found = code_candidates(CodeEvent(source=source, changed=("Order",), tests=("assert make() is not None",)))
+    assert Entity("symbol", "make") in found
+    assert Entity("call", "make->Order") in found
+    assert Entity("test", "assert make() is not None") in found
+
+
+def test_rule_proposal_keeps_a_stored_entity_that_a_new_one_could_replace():
+    memory = SlotMemory("math", dim=4)
+    for name in "bc":  # fills both assumption slots; "b" is the oldest
+        memory.apply(memory.propose([("assumption", name, torch.ones(4))]), accepted=True)
+    steps = tuple(Step(name, "assumption") for name in "abc")
+    found = math_candidates(MathEvent(steps=steps, changed=("a", "b")))
+    memory.apply(rule_proposal(memory, found, lambda entity: torch.full((4,), 2.0)), accepted=True)
+    assert memory.slot_of("assumption", "a") is not None
+    assert torch.equal(memory.values[memory.slot_of("assumption", "b")], torch.full((4,), 2.0))
