@@ -176,9 +176,22 @@ No code from the datasets, the tasks or a model is run in this task.
 - Add `bitsandbytes` to the project and repeat the checks on Colab with the real 4-bit G. Also load the real 0.9B runtime and check that gradients reach `C` and its LoRA adapter. Record peak memory for one forward and backward pass.
 - **Result (26 December 2026, A100 40 GB, seed 0): all checks passed** with the real weights, with G in 16-bit and in 4-bit. See `results/task2-a100.json`. Reproduce with `notebooks/colab.ipynb`.
   - Cached and uncached logits differ by about 1% from rounding, with and without reading `Z`. They are bit-identical only on the tiny 32-bit models.
-  - One forward and backward pass with 512 + 512 tokens and batch 1 peaked at 24.3 GB and took 0.28 s with G in 16-bit. In 4-bit it took 0.34 s. Its 33.0 GB peak includes the 16-bit G that was still loaded; without it, about 15 GB is estimated, not measured.
+  - One forward and backward pass with 512 + 512 tokens and batch 1 peaked at 24.3 GB and took 0.28 s with G in 16-bit. In 4-bit it took 0.34 s. Its 33.0 GB peak includes the 16-bit G that was still loaded. Measured alone on an L4 (28 December 2026), 4-bit peaked at 14.3 GB and took 0.62 s, so it fits.
   - Wiring test: after overfitting four examples, each bridge gave 4 of 4 correct answers, and 0 of 4 with swapped vectors. This does not show that the method generalises.
   - From the same start, gradients and first losses differed clearly between 16-bit and 4-bit, so bridges trained with one should not be assumed to work with the other.
+- **Down bridge experiment (28 December 2026, L4, 4-bit G, 3 seeds; issue #3).** G reads eight rules and R must name all eight from `C` alone. Chance is about 3%. See `results/bridge-width-l4.json`; reproduce with `notebooks/kopru_deneme.ipynb`.
+
+  | `P↓` reads | Vectors | Size | Accuracy |
+  |---|---|---|---|
+  | last token (Eq. 5) | 8 | 16.8M | 27.5 ± 2.3% |
+  | last token (Eq. 5) | 32 | 54.6M | 30.8 ± 0.7% |
+  | all tokens | 8 | 10.0M | 23.8 ± 5.7% |
+  | all tokens | 16 | 10.0M | 74.1 ± 33.1% |
+  | all tokens | 32 | 10.0M | 77.1 ± 14.4% |
+  | all tokens, extra run at learning rate 0.001 | 32 | 10.0M | 99.5 ± 0.2% |
+
+  - Swapped vectors gave about 3% for every version, so the answers came through `C`.
+  - This is a synthetic task with 32 known words. It measures how much `C` can carry, not code or math accuracy. The last-token versions still had a training loss of about 1.8 to 2.3 after 1500 steps, so longer training might raise them.
 - At `α = 0` only `α` itself receives a gradient on the first step. This is normal, but `α` must be logged to confirm it moves.
 
 **3. Slot memory and rule controller** (`memory.py`, `controller.py`)
@@ -306,8 +319,9 @@ Reduce seeds from three to one for tier 3 before dropping it. Report anything dr
 1. **Multi-step constraint tasks (task 1): approved** on 26 December 2026. They are part of task 1.
 2. **Teacher model for AS5: an open model on Colab.** This is the working choice. Pick the exact model at task 12, based on the GPU available then.
 3. **Colab plan and monthly budget: open.** Decide after task 5's measurements. This sets how much of section 8 is realistic.
-4. **Precision of G: open.** 16-bit fits on the A100 and was slightly faster; an L4 needs 4-bit. Section 2 still says 4-bit. Choose one before stage 2 and keep it in every arm.
+4. **Precision of G: open.** 16-bit fits on the A100 and was slightly faster; an L4 needs 4-bit, which fits there with 14.3 GB. The larger gate gradients in 4-bit appeared again on the L4 and are still unexplained. Section 2 still says 4-bit. Choose one before stage 2 and keep it in every arm.
 5. **Feedback loop: approved** on 26 December 2026. A rejection is always retried, checks run before the summary, and R sees its previous output and error (section 3, items 3 and 4).
+6. **Shape of `P↓`: proposed, needs the team's approval.** Read all of G's tokens with learned queries and use `m = 32`. This departs from Eq. 5 and lowers the bridge total from about 91M to about 85M. Until it is approved, `bridge.py` keeps Eq. 5 with `m = 8`.
 
 ## Sources for facts outside the paper
 
