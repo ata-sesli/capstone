@@ -44,7 +44,8 @@ class Attempt:
 
     def __post_init__(self) -> None:
         if len(self.feedback) > FEEDBACK_LIMIT:
-            object.__setattr__(self, "feedback", self.feedback[: FEEDBACK_LIMIT - 3] + "...")
+            # Keep the end: Python prints the actual error last.
+            object.__setattr__(self, "feedback", "..." + self.feedback[-(FEEDBACK_LIMIT - 3) :])
 
 
 # ---------------------------------------------------------------- events, read by the encoder and the rule layer

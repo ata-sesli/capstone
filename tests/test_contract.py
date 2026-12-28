@@ -54,6 +54,14 @@ def test_attempts_are_immutable_and_feedback_is_trimmed():
     assert Attempt(Artifact("code", "x"), "short").feedback == "short"
 
 
+def test_trimmed_feedback_keeps_the_error_at_the_end():
+    error = "RecursionError: maximum recursion depth exceeded"
+    trace = "Traceback (most recent call last):\n" + "    return f(n - 1)\n" * 200 + error
+    feedback = Attempt(Artifact("code", "x"), trace).feedback
+    assert len(feedback) == FEEDBACK_LIMIT
+    assert feedback.startswith("...") and feedback.endswith(error)
+
+
 def test_controller_uses_the_shared_event_types():
     assert controller.CodeEvent is CodeEvent
     assert controller.Entity is Entity
