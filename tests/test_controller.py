@@ -192,3 +192,14 @@ def test_code_that_creates_a_changed_class_is_affected():
     assert Entity("symbol", "make") in found
     assert Entity("call", "make->Order") in found
     assert Entity("test", "assert make() is not None") in found
+
+
+def test_rule_proposal_keeps_a_stored_entity_that_a_new_one_could_replace():
+    memory = SlotMemory("math", dim=4)
+    for name in "bc":  # fills both assumption slots; "b" is the oldest
+        memory.apply(memory.propose([("assumption", name, torch.ones(4))]), accepted=True)
+    steps = tuple(Step(name, "assumption") for name in "abc")
+    found = math_candidates(MathEvent(steps=steps, changed=("a", "b")))
+    memory.apply(rule_proposal(memory, found, lambda entity: torch.full((4,), 2.0)), accepted=True)
+    assert memory.slot_of("assumption", "a") is not None
+    assert torch.equal(memory.values[memory.slot_of("assumption", "b")], torch.full((4,), 2.0))

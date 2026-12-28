@@ -152,6 +152,15 @@ def test_two_new_entities_in_a_full_type_get_different_slots():
     assert len(set(p.rows)) == 2
 
 
+def test_a_new_entity_never_takes_the_slot_of_another_entity_in_the_proposal():
+    m = memory()
+    for i, name in enumerate("abcd"):  # fills the four symbol slots; "a" is the oldest
+        m.apply(m.propose([("symbol", name, delta(i))]), accepted=True)
+    row_a, row_b = m.slot_of("symbol", "a"), m.slot_of("symbol", "b")
+    p = m.propose([("symbol", "new", delta(5)), ("symbol", "a", delta(6))])
+    assert p.rows == (row_b, row_a) and p.fresh == (True, False)
+
+
 def test_replaying_the_log_rebuilds_the_memory_exactly():
     m = memory()
     rng = random.Random(0)
