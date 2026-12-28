@@ -1,0 +1,432 @@
+{
+  "gpu": "NVIDIA L4",
+  "torch": "2.14.1+cu130",
+  "transformers": "5.27.1",
+  "commit": "b31ddabe5c0d7786a1102a6d49d8f03514eb5743",
+  "general": [
+    "IFM/K2-Horizon-7B",
+    "5f69be4e0de6f98024536b997f19ec19b547d852"
+  ],
+  "runtime": [
+    "IFM/K2-Horizon-0.9B",
+    "d667db32e733f611f7451679bda97bbd1baa710f"
+  ],
+  "general_precision": "4-bit NF4",
+  "steps": 1500,
+  "batch": 16,
+  "train": 4000,
+  "test": 300,
+  "words": 32,
+  "tuning": [
+    {
+      "version": "tek-8",
+      "seed": 100,
+      "lr": 0.001,
+      "steps": 400,
+      "million": 16.8,
+      "loss_first50": 7.842,
+      "loss_last50": 3.24,
+      "seconds": 43.9,
+      "ayar": 13.3
+    },
+    {
+      "version": "tek-8",
+      "seed": 100,
+      "lr": 0.003,
+      "steps": 400,
+      "million": 16.8,
+      "loss_first50": 7.548,
+      "loss_last50": 3.275,
+      "seconds": 43.2,
+      "ayar": 13.1
+    },
+    {
+      "version": "tek-32",
+      "seed": 100,
+      "lr": 0.001,
+      "steps": 400,
+      "million": 54.58,
+      "loss_first50": 6.524,
+      "loss_last50": 2.947,
+      "seconds": 65.8,
+      "ayar": 19.1
+    },
+    {
+      "version": "tek-32",
+      "seed": 100,
+      "lr": 0.003,
+      "steps": 400,
+      "million": 54.58,
+      "loss_first50": 6.859,
+      "loss_last50": 3.168,
+      "seconds": 65.8,
+      "ayar": 12.2
+    },
+    {
+      "version": "tum-8",
+      "seed": 100,
+      "lr": 0.001,
+      "steps": 400,
+      "million": 9.98,
+      "loss_first50": 9.866,
+      "loss_last50": 3.996,
+      "seconds": 43.7,
+      "ayar": 12.8
+    },
+    {
+      "version": "tum-8",
+      "seed": 100,
+      "lr": 0.003,
+      "steps": 400,
+      "million": 9.98,
+      "loss_first50": 9.624,
+      "loss_last50": 3.886,
+      "seconds": 43.9,
+      "ayar": 13.7
+    },
+    {
+      "version": "tum-16",
+      "seed": 100,
+      "lr": 0.001,
+      "steps": 400,
+      "million": 9.99,
+      "loss_first50": 9.704,
+      "loss_last50": 3.343,
+      "seconds": 48.6,
+      "ayar": 15.0
+    },
+    {
+      "version": "tum-16",
+      "seed": 100,
+      "lr": 0.003,
+      "steps": 400,
+      "million": 9.99,
+      "loss_first50": 9.348,
+      "loss_last50": 3.629,
+      "seconds": 48.3,
+      "ayar": 14.5
+    },
+    {
+      "version": "tum-32",
+      "seed": 100,
+      "lr": 0.001,
+      "steps": 400,
+      "million": 10.0,
+      "loss_first50": 10.624,
+      "loss_last50": 2.86,
+      "seconds": 60.4,
+      "ayar": 14.7
+    },
+    {
+      "version": "tum-32",
+      "seed": 100,
+      "lr": 0.003,
+      "steps": 400,
+      "million": 10.0,
+      "loss_first50": 9.929,
+      "loss_last50": 3.404,
+      "seconds": 60.3,
+      "ayar": 14.8
+    }
+  ],
+  "runs": [
+    {
+      "version": "sabit-32",
+      "seed": 0,
+      "lr": 0.001,
+      "steps": 1500,
+      "million": 0.05,
+      "loss_first50": 7.778,
+      "loss_last50": 3.466,
+      "seconds": 213.7,
+      "sinav": 3.8,
+      "karisik": 3.8
+    },
+    {
+      "version": "tek-8",
+      "seed": 0,
+      "lr": 0.001,
+      "steps": 1500,
+      "million": 16.8,
+      "loss_first50": 7.883,
+      "loss_last50": 2.264,
+      "seconds": 162.4,
+      "sinav": 24.9,
+      "karisik": 3.2
+    },
+    {
+      "version": "tek-32",
+      "seed": 0,
+      "lr": 0.001,
+      "steps": 1500,
+      "million": 54.58,
+      "loss_first50": 6.47,
+      "loss_last50": 1.789,
+      "seconds": 247.4,
+      "sinav": 31.3,
+      "karisik": 3.7
+    },
+    {
+      "version": "tum-8",
+      "seed": 0,
+      "lr": 0.003,
+      "steps": 1500,
+      "million": 9.98,
+      "loss_first50": 9.806,
+      "loss_last50": 2.103,
+      "seconds": 163.8,
+      "sinav": 30.0,
+      "karisik": 3.8
+    },
+    {
+      "version": "tum-16",
+      "seed": 0,
+      "lr": 0.001,
+      "steps": 1500,
+      "million": 9.99,
+      "loss_first50": 9.581,
+      "loss_last50": 1.577,
+      "seconds": 181.9,
+      "sinav": 36.0,
+      "karisik": 2.8
+    },
+    {
+      "version": "tum-32",
+      "seed": 0,
+      "lr": 0.003,
+      "steps": 1500,
+      "million": 10.0,
+      "loss_first50": 9.371,
+      "loss_last50": 0.858,
+      "seconds": 226.3,
+      "sinav": 70.3,
+      "karisik": 3.3
+    },
+    {
+      "version": "tek-8",
+      "seed": 1,
+      "lr": 0.001,
+      "steps": 1500,
+      "million": 16.8,
+      "loss_first50": 7.487,
+      "loss_last50": 2.072,
+      "seconds": 164.6,
+      "sinav": 28.8,
+      "karisik": 3.7
+    },
+    {
+      "version": "tek-32",
+      "seed": 1,
+      "lr": 0.001,
+      "steps": 1500,
+      "million": 54.58,
+      "loss_first50": 6.351,
+      "loss_last50": 1.765,
+      "seconds": 247.5,
+      "sinav": 31.0,
+      "karisik": 3.2
+    },
+    {
+      "version": "tum-8",
+      "seed": 1,
+      "lr": 0.003,
+      "steps": 1500,
+      "million": 9.98,
+      "loss_first50": 9.628,
+      "loss_last50": 2.438,
+      "seconds": 163.7,
+      "sinav": 18.9,
+      "karisik": 3.5
+    },
+    {
+      "version": "tum-16",
+      "seed": 1,
+      "lr": 0.001,
+      "steps": 1500,
+      "million": 9.99,
+      "loss_first50": 9.567,
+      "loss_last50": 0.212,
+      "seconds": 181.5,
+      "sinav": 91.6,
+      "karisik": 3.0
+    },
+    {
+      "version": "tum-32",
+      "seed": 1,
+      "lr": 0.003,
+      "steps": 1500,
+      "million": 10.0,
+      "loss_first50": 9.304,
+      "loss_last50": 0.946,
+      "seconds": 226.1,
+      "sinav": 67.4,
+      "karisik": 3.1
+    },
+    {
+      "version": "tek-8",
+      "seed": 2,
+      "lr": 0.001,
+      "steps": 1500,
+      "million": 16.8,
+      "loss_first50": 7.738,
+      "loss_last50": 2.11,
+      "seconds": 163.3,
+      "sinav": 28.8,
+      "karisik": 3.7
+    },
+    {
+      "version": "tek-32",
+      "seed": 2,
+      "lr": 0.001,
+      "steps": 1500,
+      "million": 54.58,
+      "loss_first50": 6.544,
+      "loss_last50": 1.803,
+      "seconds": 247.2,
+      "sinav": 30.0,
+      "karisik": 3.4
+    },
+    {
+      "version": "tum-8",
+      "seed": 2,
+      "lr": 0.003,
+      "steps": 1500,
+      "million": 9.98,
+      "loss_first50": 9.645,
+      "loss_last50": 2.11,
+      "seconds": 163.4,
+      "sinav": 22.4,
+      "karisik": 3.2
+    },
+    {
+      "version": "tum-16",
+      "seed": 2,
+      "lr": 0.001,
+      "steps": 1500,
+      "million": 9.99,
+      "loss_first50": 9.742,
+      "loss_last50": 0.191,
+      "seconds": 181.3,
+      "sinav": 94.8,
+      "karisik": 3.0
+    },
+    {
+      "version": "tum-32",
+      "seed": 2,
+      "lr": 0.003,
+      "steps": 1500,
+      "million": 10.0,
+      "loss_first50": 8.859,
+      "loss_last50": 0.171,
+      "seconds": 226.0,
+      "sinav": 93.7,
+      "karisik": 2.9
+    },
+    {
+      "version": "tum-32-ek-0.001",
+      "seed": 0,
+      "lr": 0.001,
+      "steps": 1500,
+      "million": 10.0,
+      "loss_first50": 9.806,
+      "loss_last50": 0.012,
+      "seconds": 226.5,
+      "sinav": 99.6,
+      "karisik": 2.9
+    },
+    {
+      "version": "tum-32-ek-0.001",
+      "seed": 1,
+      "lr": 0.001,
+      "steps": 1500,
+      "million": 10.0,
+      "loss_first50": 9.248,
+      "loss_last50": 0.01,
+      "seconds": 226.0,
+      "sinav": 99.6,
+      "karisik": 2.9
+    },
+    {
+      "version": "tum-32-ek-0.001",
+      "seed": 2,
+      "lr": 0.001,
+      "steps": 1500,
+      "million": 10.0,
+      "loss_first50": 9.358,
+      "loss_last50": 0.011,
+      "seconds": 226.8,
+      "sinav": 99.3,
+      "karisik": 2.9
+    }
+  ],
+  "four_bit_alone": [
+    {
+      "check": "gradient reaches C and P↓ (gates at 0.0)",
+      "passed": true
+    },
+    {
+      "check": "gradient reaches every gate (gates at 0.0)",
+      "passed": true,
+      "alpha_grads": [
+        "-1.7e-02",
+        "6.3e-02",
+        "-3.3e-02",
+        "3.3e-02"
+      ]
+    },
+    {
+      "check": "C↑ gradient is zero (gates at 0.0)",
+      "passed": true
+    },
+    {
+      "check": "gradient reaches LoRA (gates at 0.0)",
+      "passed": true
+    },
+    {
+      "check": "frozen weights get no gradient (gates at 0.0)",
+      "passed": true
+    },
+    {
+      "check": "gradient reaches C and P↓ (gates at 0.1)",
+      "passed": true
+    },
+    {
+      "check": "gradient reaches every gate (gates at 0.1)",
+      "passed": true,
+      "alpha_grads": [
+        "-1.1e-02",
+        "4.6e-02",
+        "-2.3e-02",
+        "1.4e-02"
+      ]
+    },
+    {
+      "check": "C↑ gradient is nonzero (gates at 0.1)",
+      "passed": true
+    },
+    {
+      "check": "gradient reaches LoRA (gates at 0.1)",
+      "passed": true
+    },
+    {
+      "check": "frozen weights get no gradient (gates at 0.1)",
+      "passed": true
+    },
+    {
+      "check": "cost of one pass, batch 1",
+      "passed": null,
+      "tokens": "512+512",
+      "peak_GB": 14.26,
+      "seconds": 0.62
+    }
+  ],
+  "text_upper_bound": 92.9,
+  "chosen_lr": {
+    "sabit-32": 0.001,
+    "tek-8": 0.001,
+    "tek-32": 0.001,
+    "tum-8": 0.003,
+    "tum-16": 0.001,
+    "tum-32": 0.003
+  }
+}
