@@ -12,6 +12,8 @@ from typing import TYPE_CHECKING
 
 from math_verify import parse, verify
 
+from capstone import sandbox
+
 if TYPE_CHECKING:
     from capstone.data import Item, Key
 
@@ -19,7 +21,17 @@ if TYPE_CHECKING:
 @dataclass(frozen=True)
 class Check:
     passed: bool
-    problems: tuple[str, ...] = ()
+    problems: tuple[str, ...] = ()  # false equations, or the public tests that failed
+    error: str = ""  # what the program raised
+
+    @property
+    def feedback(self) -> str:
+        """What a system may read before it tries again."""
+        if self.passed:
+            return ""
+        title = "These public tests failed:" if self.error else "This arithmetic is wrong:"
+        listed = "\n".join([title, *self.problems]) if self.problems else ""
+        return "\n\n".join(filter(None, (listed, self.error)))
 
 
 def final_answer(text: str) -> str | None:
@@ -40,9 +52,21 @@ def final_answer(text: str) -> str | None:
     return None
 
 
-def score_hidden(key: Key, response: str) -> bool:
-    if key.answer is None:
-        raise NotImplementedError("Scoring code needs the sandbox from task 4.")
+def extract_code(response: str) -> str:
+    """Return the last fenced block that defines something, else the last block. A cut-off block is kept as it is."""
+    blocks = re.findall(r"```[ \t]*(?:python3?|py)?[ \t]*\n(.*?)(?:```|\Z)", response, flags=re.DOTALL | re.IGNORECASE)
+    if blocks:
+        defining = [b for b in blocks if re.search(r"^\s*(?:async\s+def|def|class)\s", b, flags=re.MULTILINE)]
+        return (defining or blocks)[-1]
+    return response if re.match(r"\s*(?:def|class|import|from|@)\s*\w", response) else ""
+
+
+def score_hidden(item: Item, key: Key, response: str) -> bool:
+    if item.domain == "code":
+        if not key.tests:
+            raise ValueError(f"{item.id} has no hidden tests")
+        code = extract_code(response)
+        return bool(code) and sandbox.run(code, key.tests, prelude=item.prelude, setup=item.setup).ok
     answer = final_answer(response)
     if not answer:
         return False
@@ -54,9 +78,15 @@ def score_hidden(key: Key, response: str) -> bool:
 
 
 def check_public(item: Item, response: str) -> Check:
-    """Check that the plain arithmetic written in a derivation is true. Anything unreadable is ignored."""
-    if item.domain != "math":
-        raise NotImplementedError("Checking code needs the sandbox from task 4.")
+    """Code: run the public tests. Math: check that the plain arithmetic in a derivation is true, and ignore anything
+    unreadable."""
+    if item.domain == "code":
+        code = extract_code(response)
+        if not code:
+            return Check(False, error="No Python code block was found in the answer.")
+        result = sandbox.run(code, item.public_tests, prelude=item.prelude, setup=item.setup)
+        failed = (t for t, passed in zip(item.public_tests, result.passed, strict=True) if not passed)
+        return Check(result.ok, tuple(failed), result.error)
     problems = tuple(e for e in _equations(response) if _is_false(e))
     return Check(not problems, problems)
 

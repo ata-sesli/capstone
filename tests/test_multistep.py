@@ -2,10 +2,12 @@ import ast
 
 import pytest
 
+from capstone.data import Item
 from capstone.multistep import TEMPLATES, general_view, make_tasks, runtime_view, sample
 from capstone.verify import score_hidden
 
 SEEDS = range(25)
+ITEM = Item(id="i", source="t", domain="math", prompt="p")
 
 
 @pytest.fixture(params=TEMPLATES)
@@ -47,7 +49,7 @@ def test_each_task_has_three_to_five_scorable_steps(variants):
         assert 3 <= len(task.steps) <= 5
         for step in task.steps:
             if task.domain == "math":
-                assert score_hidden(step.key, rf"\boxed{{{step.key.answer}}}")
+                assert score_hidden(ITEM, step.key, rf"\boxed{{{step.key.answer}}}")
             else:
                 ast.parse(step.key.solution)  # parsed, never run
                 assert step.key.tests

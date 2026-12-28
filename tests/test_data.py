@@ -1,6 +1,8 @@
+import ast
+
 import pytest
 
-from capstone.data import Example, Item, Key, drop_near_duplicates, load_benchmarks
+from capstone.data import Example, Item, Key, docstring_tests, drop_near_duplicates, load_benchmarks
 
 
 def example(id: str, prompt: str) -> Example:
@@ -74,3 +76,35 @@ def test_mbpp_shows_only_its_first_assert(benchmarks):
         if e.item.source == "mbpp":
             assert e.item.public_tests == e.key.tests[:1]
             assert all(t not in e.item.prompt for t in e.key.tests[1:] if t != e.key.tests[0])
+
+
+@pytest.mark.parametrize(
+    ("docstring", "tests"),
+    [
+        (
+            ">>> f([1, 2], 3)\n    False\n    >>> f('a', 1)  # note\n    'b'",
+            ("assert f([1, 2], 3) == False", "assert f('a', 1) == 'b'"),
+        ),
+        (">>> round(f(1), 2) # f(x) = 1\n    -0.5", ("assert round(f(1), 2) == -0.5",)),
+        ('f((1, 2), (2, 3)) ==> "NO"', ("assert f((1, 2), (2, 3)) == 'NO'",)),
+        ('f(15)   # returns "db1111db"', ("assert f(15) == 'db1111db'",)),
+        ("For f([3, 1]) == [1, 3].", ("assert f([3, 1]) == [1, 3]",)),
+        ("f(5) ➞ 25", ("assert f(5) == 25",)),
+        ("f(x) = 3 for every x. f(grid) -> 6", ()),
+        ("Return the sum. There are no examples.", ()),
+    ],
+)
+def test_public_tests_come_from_the_docstring(docstring, tests):
+    prompt = f'def f(a, b=0) -> bool:\n    """ Do it.\n    {docstring}\n    """\n'
+    assert docstring_tests(prompt, "f") == tests
+
+
+def test_humaneval_can_be_run_from_the_item_and_key(benchmarks):
+    items = [e for e in benchmarks["test"] if e.item.source == "humaneval"]
+    for e in items:
+        assert e.item.prelude == e.item.prompt
+        assert e.key.solution.startswith(e.item.prompt)
+        assert e.key.tests[0].endswith(f"check({e.item.entry_point})")
+        for code in (e.key.solution, *e.key.tests, *e.item.public_tests):
+            ast.parse(code)  # parsed, never run
+    assert sum(bool(e.item.public_tests) for e in items) > 100

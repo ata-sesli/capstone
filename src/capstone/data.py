@@ -1,5 +1,7 @@
 """Benchmarks in one format, split so that no training question resembles a held-out one."""
 
+import ast
+import doctest
 import random
 import re
 from collections import Counter, defaultdict
@@ -39,7 +41,8 @@ class Item:
     domain: str  # "code" or "math"
     prompt: str
     public_tests: tuple[str, ...] = ()
-    setup: str = ""
+    prelude: str = ""  # code that runs before the solution
+    setup: str = ""  # code that runs after the solution and before the tests
     entry_point: str | None = None
 
 
@@ -80,9 +83,52 @@ def drop_near_duplicates(candidates: list[Example], held_out: Iterable[Example])
     return [e for e in candidates if not is_duplicate(e)]
 
 
+_ARROW = re.compile(
+    r"""\s*[`"']?\s*(?:\#\s*)?(?:==>|==|=>|->|➞|➡|=|should\s+return|returns?)\s*:?\s*(\S.*)""", re.VERBOSE
+)
+
+
+def docstring_tests(prompt: str, name: str) -> tuple[str, ...]:
+    """Turn the examples in a HumanEval docstring into asserts. Examples that cannot be read are left out."""
+    found = []
+    try:
+        examples = [(e.source, e.want) for e in doctest.DocTestParser().get_examples(prompt) if name in e.source]
+    except ValueError:
+        examples = []
+    for line in prompt.splitlines():
+        if not (start := re.search(rf"\b{name}\(", line)):
+            continue
+        for end in (m.end() for m in re.finditer(r"\)", line)):
+            if (call := _literal_call(line[start.start() : end])) and (result := _ARROW.match(line[end:])):
+                examples.append((call, result.group(1)))
+                break
+    for source, want in examples:
+        for value in (want, want.split("\n")[0], want.split("#")[0], want.split("  ")[0]):
+            try:
+                expected = ast.literal_eval(value.strip().rstrip(".;,`"))
+                found.append(f"assert {ast.unparse(ast.parse(source.strip(), mode='eval'))} == {expected!r}")
+                break
+            except (ValueError, SyntaxError):
+                continue
+    return tuple(dict.fromkeys(found))
+
+
+def _literal_call(text: str) -> str | None:
+    """Return `text` if it is a call with constant arguments, such as `f([1, 2], 3)`."""
+    try:
+        call = ast.parse(text, mode="eval").body
+        for value in (*call.args, *(k.value for k in call.keywords)):
+            ast.literal_eval(value)
+    except (AttributeError, SyntaxError, ValueError):
+        return None
+    return text
+
+
 def _humaneval(row: dict, id: str) -> Example:
-    item = Item(id, "humaneval", "code", row["prompt"], entry_point=row["entry_point"])
-    return Example(item, Key(row["canonical_solution"], tests=(row["test"],)))
+    prompt, name = row["prompt"], row["entry_point"]
+    # The prompt runs first, because it can hold imports and helper functions that a solution may leave out.
+    item = Item(id, "humaneval", "code", prompt, docstring_tests(prompt, name), prelude=prompt, entry_point=name)
+    return Example(item, Key(prompt + row["canonical_solution"], tests=(f"{row['test']}\n\ncheck({name})",)))
 
 
 def _mbpp(row: dict, id: str) -> Example:

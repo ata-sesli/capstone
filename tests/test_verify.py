@@ -1,7 +1,7 @@
 import pytest
 
 from capstone.data import Item, Key
-from capstone.verify import check_public, final_answer, score_hidden
+from capstone.verify import check_public, extract_code, final_answer, score_hidden
 
 ITEM = Item(id="i", source="t", domain="math", prompt="p")
 
@@ -35,7 +35,7 @@ def test_final_answer_needs_an_explicit_marker(text, answer):
     ],
 )
 def test_equivalent_answers_score(reference, response):
-    assert score_hidden(Key(solution="", answer=reference), rf"\boxed{{{response}}}")
+    assert score_hidden(ITEM, Key(solution="", answer=reference), rf"\boxed{{{response}}}")
 
 
 @pytest.mark.parametrize(
@@ -53,11 +53,11 @@ def test_equivalent_answers_score(reference, response):
     ],
 )
 def test_wrong_answers_do_not_score(reference, response):
-    assert not score_hidden(Key(solution="", answer=reference), rf"\boxed{{{response}}}")
+    assert not score_hidden(ITEM, Key(solution="", answer=reference), rf"\boxed{{{response}}}")
 
 
 def test_correct_number_without_a_final_answer_marker_does_not_score():
-    assert not score_hidden(Key(solution="", answer="12"), "The result is 12.")
+    assert not score_hidden(ITEM, Key(solution="", answer="12"), "The result is 12.")
 
 
 @pytest.mark.parametrize(
@@ -103,9 +103,45 @@ def test_huge_powers_are_skipped_instead_of_computed():
     assert check_public(ITEM, "9^9^9^9 = 5").passed
 
 
-def test_code_items_are_refused_until_the_sandbox_exists():
-    code = Item(id="c", source="t", domain="code", prompt="p")
-    with pytest.raises(NotImplementedError):
-        check_public(code, "")
-    with pytest.raises(NotImplementedError):
-        score_hidden(Key(solution="", tests=("assert True",)), "")
+CODE = Item(id="c", source="t", domain="code", prompt="p", public_tests=("assert add(1, 2) == 3",))
+ADD = "Here it is:\n```python\ndef add(a, b):\n    return a {} b\n```\nDone."
+
+
+@pytest.mark.parametrize(
+    ("response", "code"),
+    [
+        ("```python\ndef f():\n    pass\n```", "def f():\n    pass\n"),
+        ("```python\ndef f():\n    pass\n```\nUse it:\n```python\nprint(f())\n```", "def f():\n    pass\n"),
+        ("```py\ndef f(): return 1\n```\nBetter:\n```\ndef f(): return 2\n```", "def f(): return 2\n"),
+        ("def f():\n    pass\n", "def f():\n    pass\n"),
+        ("```python\ndef f():\n    pa", "def f():\n    pa"),
+        ("I cannot do this.", ""),
+    ],
+)
+def test_code_is_taken_from_the_response(response, code):
+    assert extract_code(response) == code
+
+
+def test_public_check_runs_the_public_tests_and_returns_the_error():
+    assert check_public(CODE, ADD.format("+")).passed
+    failed = check_public(CODE, ADD.format("-"))
+    assert not failed.passed
+    assert failed.problems == CODE.public_tests
+    assert "AssertionError" in failed.feedback and CODE.public_tests[0] in failed.feedback
+
+
+def test_a_response_without_code_fails_the_public_check():
+    assert "No Python code" in check_public(CODE, "Sorry.").feedback
+
+
+def test_hidden_score_needs_every_test():
+    key = Key(solution="", tests=("assert add(1, 2) == 3", "assert add(2, 2) == 5"))
+    assert not score_hidden(CODE, key, ADD.format("+"))
+    assert score_hidden(CODE, Key(solution="", tests=key.tests[:1]), ADD.format("+"))
+    with pytest.raises(ValueError, match="no hidden tests"):
+        score_hidden(CODE, Key(solution=""), ADD.format("+"))
+
+
+def test_math_feedback_lists_the_false_equations():
+    assert "2 + 2 = 5" in check_public(ITEM, "So 2 + 2 = 5").feedback
+    assert check_public(ITEM, "So 2 + 2 = 4").feedback == ""
