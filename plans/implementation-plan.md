@@ -53,7 +53,7 @@ Trained: `P↓`, `C↑`, the cross-attention blocks, `A`, and per runtime the ev
 | Reasoning effort | One fixed setting per model, the same in every arm. Start with `low`; confirm in task 5 | [Choice] K2-Horizon's chat template offers only high, medium and low, with no "off" |
 | `d_G`, `d_R` | 4096, 1536 | Model hidden sizes. The fallback runtime matches too |
 | `m`, `n` | 8, 16 | [Choice] The paper gives only `n ∈ [8, 32]` |
-| `K`, `k_s` | 12, 3 | [Paper] Its worked example |
+| `K`, `k_s` | 16, 3 | `K`: [Choice], issue #8; the paper's worked example has 12. `k_s`: [Paper] |
 | Reading layers in G | 4 evenly spaced layers, attention width 1024 | [Choice] |
 | `R` (attempts), `τ` | 3, 0.5; `τ` tuned on validation data, `R` reviewed after task 5 | [Choice] Each retry adds a pass through G and the runtime |
 | Local test models | Tiny random-weight K2-Horizon models built from the real code with small configs | Only to check that code runs, never for results |
@@ -133,7 +133,7 @@ class Runtime(Protocol):
 
 `previous` is `None` on the first attempt and holds only the latest attempt after that. It belongs to the current step and is never stored in slot memory.
 
-The up bridge maps memory `[12, 1536]` plus the event vector `[1536]` to `Z [16, 4096]` and `z_Δ [4096]`. The paper does not define how `z_Δ` is made; here it is one extra learned query in `C↑`, applied to the same input, with the proposal added to the memory. [Choice]
+The up bridge maps memory `[16, 1536]` plus the event vector `[1536]` to `Z [16, 4096]` and `z_Δ [4096]`. The paper does not define how `z_Δ` is made; here it is one extra learned query in `C↑`, applied to the same input, with the proposal added to the memory. [Choice]
 
 ## 5. Working on Colab
 
@@ -196,7 +196,8 @@ No code from the datasets, the tasks or a model is run in this task.
 
 **3. Slot memory and rule controller** (`memory.py`, `controller.py`)
 
-- Code slots: module 1, symbols 4, calls 2, types 1, tests 3, risks 1. Math slots: assumptions 2, definitions 2, identities 2, derivations 3, subgoals 2, dependencies 1. [Choice]
+- Code slots: module 1, symbols 6, calls 3, types 1, tests 4, risks 1. Math slots: assumptions 2, definitions 2, identities 2, derivations 6, subgoals 3, dependencies 1. [Choice]
+  - Measured on 180 generated tasks, with every reference step accepted: with 12 slots, five of the six templates lost one entry per task. With 16 slots none did. The loss came only at the last step, after G had read the memory for the last time, so 12 slots had not hurt these tasks. The extra slots leave room for five-step tasks.
 - A name table maps each entity to a slot. When a type is full, reuse its least recently used slot; this counts as one changed row.
 - Rule layer: Python `ast` call graph for code, derivation dependencies for math, then a priority queue. This is A4.
 - Record every accepted change so memory can be rebuilt from the log.

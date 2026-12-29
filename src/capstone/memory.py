@@ -10,10 +10,11 @@ from dataclasses import dataclass
 import torch
 from torch import Tensor
 
-# [Choice] Slot counts per type, from the plan (task 3). Each domain has K = 12 rows.
+# [Choice] Slot counts per type, from the plan (task 3). Each domain has K = 16 rows (issue #8).
+# The text loop stores every math step as a derivation, so that type gets most of the extra rows.
 LAYOUTS = {
-    "code": {"module": 1, "symbol": 4, "call": 2, "type": 1, "test": 3, "risk": 1},
-    "math": {"assumption": 2, "definition": 2, "identity": 2, "derivation": 3, "subgoal": 2, "dependency": 1},
+    "code": {"module": 1, "symbol": 6, "call": 3, "type": 1, "test": 4, "risk": 1},
+    "math": {"assumption": 2, "definition": 2, "identity": 2, "derivation": 6, "subgoal": 3, "dependency": 1},
 }
 
 

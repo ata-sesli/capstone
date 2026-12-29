@@ -146,7 +146,7 @@ def test_rule_proposal_writes_the_content_into_at_most_k_s_slots():
     before = memory.values.clone()
     proposal = rule_proposal(memory, found, content)
     memory.apply(proposal, accepted=True)
-    changed = [i for i in range(12) if not torch.equal(before[i], memory.values[i])]
+    changed = [i for i in range(len(memory.types)) if not torch.equal(before[i], memory.values[i])]
     assert len(changed) <= 3
     for entity in select(found, 3):
         assert torch.equal(memory.values[memory.slot_of(entity.kind, entity.name)], content(entity))

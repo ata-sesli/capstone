@@ -154,13 +154,13 @@ def _relative(a, b):
 def test_the_up_bridge_tells_the_slots_apart():
     up = Bridges(Sizes()).up
     torch.manual_seed(2)
-    memory, event = torch.randn(1, 12, 1536), torch.randn(1, 1536)
+    memory, event = torch.randn(1, 16, 1536), torch.randn(1, 1536)
     z, _ = up(memory, event)
-    shuffled, _ = up(memory[:, torch.randperm(12)], event)
+    shuffled, _ = up(memory[:, torch.randperm(16)], event)
     assert _relative(shuffled, z) > 1e-3  # was about 3e-7, rounding only
 
     # In an empty memory, the same content in slot 0 or in slot 5 must give different summaries.
-    empty = torch.zeros(1, 12, 1536)
+    empty = torch.zeros(1, 16, 1536)
     first, fifth = empty.clone(), empty.clone()
     first[0, 0], fifth[0, 5] = memory[0, 0], memory[0, 0]
     assert _relative(up(first, event)[0], up(fifth, event)[0]) > 1e-3
@@ -169,7 +169,7 @@ def test_the_up_bridge_tells_the_slots_apart():
 def test_the_summary_vectors_start_apart():
     up = Bridges(Sizes()).up
     torch.manual_seed(3)
-    z, z_delta = up(torch.randn(1, 12, 1536), torch.randn(1, 1536))
+    z, z_delta = up(torch.randn(1, 16, 1536), torch.randn(1, 1536))
     out = torch.nn.functional.normalize(torch.cat([z[0], z_delta]), dim=-1)
     similarity = out @ out.T
     mean = float((similarity.sum() - similarity.diag().sum()) / (17 * 16))
