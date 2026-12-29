@@ -144,8 +144,8 @@ def check_gradients(
         start = time.perf_counter()
         z, _ = bridges.up(memory, event)
         with general.reading(z):
-            h, _ = general.think(ids, mask)
-        decision = bridges.down(h)
+            states, _ = general.think(ids, mask)
+        decision = bridges.down(states, mask)
         decision.retain_grad()
         embeds, full_mask = prepend(decision, lora.get_input_embeddings()(work), seen)
         logits = lora(inputs_embeds=embeds, attention_mask=full_mask).logits[:, bridges.sizes.decision :]
@@ -176,7 +176,8 @@ def overfit_down(report: Report, general: GeneralMind, bridges: Bridges, runtime
     device = device_of(general.model)
     freeze(runtime)
     with torch.no_grad():
-        h, _ = general.think(*encode(tokenizers[0], RULES, device))  # G is frozen, so once is enough
+        rules, rules_mask = encode(tokenizers[0], RULES, device)
+        states, _ = general.think(rules, rules_mask)  # G is frozen, so once is enough
     ids, mask = encode(tokenizers[1], [RUNTIME_TEXT] * len(RULES), device)
     target = first_tokens(tokenizers[1], COLORS, device)
     embeds = runtime.get_input_embeddings()(ids)
@@ -185,7 +186,8 @@ def overfit_down(report: Report, general: GeneralMind, bridges: Bridges, runtime
         inputs, seen = prepend(decision, embeds, mask)
         return runtime(inputs_embeds=inputs, attention_mask=seen).logits[:, -1].float()
 
-    _overfit(report, "P↓ carries the rule to the runtime", bridges.down, lambda: bridges.down(h), answer, target, steps)
+    make = lambda: bridges.down(states, rules_mask)
+    _overfit(report, "P↓ carries the rule to the runtime", bridges.down, make, answer, target, steps)
 
 
 def overfit_up(report: Report, general: GeneralMind, bridges: Bridges, tokenizer, steps=150):

@@ -1,6 +1,6 @@
 # Implementation plan: frozen general mind with swappable domain runtimes
 
-Date: 26 December 2026. Status: tasks 1 and 2 are done; task 3 is next.
+Date: 26 December 2026. Status: tasks 1–3 are done. The code of task 4 is done; its results are pending.
 Source: `documents/hiyerarsik_birlesim_tr_v2_duzeltilmis.pdf` (5 November 2026 revision). The proposal PDF was not used.
 Training location: Google Colab. The Mac is only for writing code and running small tests.
 
@@ -52,13 +52,13 @@ Trained: `P↓`, `C↑`, the cross-attention blocks, `A`, and per runtime the ev
 | Fallback runtime | `openbmb/MiniCPM5-1B`, revision `ac83f81` | [Choice] Same hidden size (1536) and standard Llama code. Switching rule below |
 | Reasoning effort | One fixed setting per model, the same in every arm. Start with `low`; confirm in task 5 | [Choice] K2-Horizon's chat template offers only high, medium and low, with no "off" |
 | `d_G`, `d_R` | 4096, 1536 | Model hidden sizes. The fallback runtime matches too |
-| `m`, `n` | 8, 16 | [Choice] The paper gives only `n ∈ [8, 32]` |
-| `K`, `k_s` | 12, 3 | [Paper] Its worked example |
+| `m`, `n` | 32, 16 | [Choice] `m`: issue #3. For `n` the paper gives only `n ∈ [8, 32]` |
+| `K`, `k_s` | 16, 3 | `K`: [Choice], issue #8; the paper's worked example has 12. `k_s`: [Paper] |
 | Reading layers in G | 4 evenly spaced layers, attention width 1024 | [Choice] |
 | `R` (attempts), `τ` | 3, 0.5; `τ` tuned on validation data, `R` reviewed after task 5 | [Choice] Each retry adds a pass through G and the runtime |
 | Local test models | Tiny random-weight K2-Horizon models built from the real code with small configs | Only to check that code runs, never for results |
 
-**Bridge size.** With attention width 1024 throughout, the four reading blocks need 67.1M parameters, `P↓` 16.8M and `C↑` 7.3M, following Eq. 5 and 6 as written. With the small acceptance head and layer norms the total is 91.3M, 1.0% of G, at the low end of the paper's 1–2%.
+**Bridge size.** With attention width 1024 throughout, the four reading blocks need 67.1M parameters, `P↓` 10.0M and `C↑` 7.4M. With the small acceptance head and layer norms the total is 84.6M, 0.9% of G, just below the paper's 1–2%. `P↓` departs from Eq. 5: it reads all of G's tokens instead of the last one. With Eq. 5 and the same 32 vectors the total would be 129.1M.
 
 **4-bit rules.** Load the original weights in 4-bit; do not use the ready-made GGUF or FP8 files, which are meant for inference. Gradients pass through the frozen 4-bit layers to the bridges. Every arm, including B0, uses the same 4-bit G. Run B0 once in 16-bit to report what 4-bit costs. The bridges and runtimes stay in 16-bit or higher.
 
@@ -133,7 +133,7 @@ class Runtime(Protocol):
 
 `previous` is `None` on the first attempt and holds only the latest attempt after that. It belongs to the current step and is never stored in slot memory.
 
-The up bridge maps memory `[12, 1536]` plus the event vector `[1536]` to `Z [16, 4096]` and `z_Δ [4096]`. The paper does not define how `z_Δ` is made; here it is one extra learned query in `C↑`, applied to the same input, with the proposal added to the memory. [Choice]
+The up bridge maps memory `[16, 1536]` plus the event vector `[1536]` to `Z [16, 4096]` and `z_Δ [4096]`. The paper does not define how `z_Δ` is made; here it is one extra learned query in `C↑`, applied to the same input, with the proposal added to the memory. [Choice]
 
 ## 5. Working on Colab
 
@@ -171,7 +171,7 @@ No code from the datasets, the tasks or a model is run in this task.
 
 **2. Interface and bridges** (`contract.py`, `bridge.py`, `general_mind.py`)
 
-- Implement Eq. 5–8. Attach reading blocks to G with forward hooks.
+- Implement Eq. 5–8 (`P↓` later changed, see the experiment below). Attach reading blocks to G with forward hooks.
 - *Done when:* with `α = 0`, G's output is bit-identical to the original; G gets no gradients; generation with and without cache agrees; the parameter count is within 1–2% of G.
 - Add `bitsandbytes` to the project and repeat the checks on Colab with the real 4-bit G. Also load the real 0.9B runtime and check that gradients reach `C` and its LoRA adapter. Record peak memory for one forward and backward pass.
 - **Result (26 December 2026, A100 40 GB, seed 0): all checks passed** with the real weights, with G in 16-bit and in 4-bit. See `results/task2-a100.json`. Reproduce with `notebooks/colab.ipynb`.
@@ -196,7 +196,8 @@ No code from the datasets, the tasks or a model is run in this task.
 
 **3. Slot memory and rule controller** (`memory.py`, `controller.py`)
 
-- Code slots: module 1, symbols 4, calls 2, types 1, tests 3, risks 1. Math slots: assumptions 2, definitions 2, identities 2, derivations 3, subgoals 2, dependencies 1. [Choice]
+- Code slots: module 1, symbols 6, calls 3, types 1, tests 4, risks 1. Math slots: assumptions 2, definitions 2, identities 2, derivations 6, subgoals 3, dependencies 1. [Choice]
+  - Measured on 180 generated tasks, with every reference step accepted: with 12 slots, five of the six templates lost one entry per task. With 16 slots none did. The loss came only at the last step, after G had read the memory for the last time, so 12 slots had not hurt these tasks. The extra slots leave room for five-step tasks.
 - A name table maps each entity to a slot. When a type is full, reuse its least recently used slot; this counts as one changed row.
 - Rule layer: Python `ast` call graph for code, derivation dependencies for math, then a priority queue. This is A4.
 - Record every accepted change so memory can be rebuilt from the log.
@@ -321,7 +322,7 @@ Reduce seeds from three to one for tier 3 before dropping it. Report anything dr
 3. **Colab plan and monthly budget: open.** Decide after task 5's measurements. This sets how much of section 8 is realistic.
 4. **Precision of G: open.** 16-bit fits on the A100 and was slightly faster; an L4 needs 4-bit, which fits there with 14.3 GB. The larger gate gradients in 4-bit appeared again on the L4 and are still unexplained. Section 2 still says 4-bit. Choose one before stage 2 and keep it in every arm.
 5. **Feedback loop: approved** on 26 December 2026. A rejection is always retried, checks run before the summary, and R sees its previous output and error (section 3, items 3 and 4).
-6. **Shape of `P↓`: proposed, needs the team's approval.** Read all of G's tokens with learned queries and use `m = 32`. This departs from Eq. 5 and lowers the bridge total from about 91M to about 85M. Until it is approved, `bridge.py` keeps Eq. 5 with `m = 8`.
+6. **Shape of `P↓`: approved** by the team on 29 December 2026 (issue #3). It reads all of G's tokens with learned queries, with `m = 32`. The Eq. 5 version stays available as `Bridges(sizes, last_token_only=True)`. The proposal must state this departure from Eq. 5.
 
 ## Sources for facts outside the paper
 

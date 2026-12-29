@@ -10,22 +10,58 @@ from torch import Tensor, nn
 from capstone.contract import Sizes
 
 
-def _attend(q: Tensor, k: Tensor, v: Tensor, heads: int) -> Tensor:
+def _attend(q: Tensor, k: Tensor, v: Tensor, heads: int, mask: Tensor | None = None) -> Tensor:
+    """`mask` [B, T] is 0 for the rows of k and v that must not be read."""
     q, k, v = (x.unflatten(-1, (heads, -1)).transpose(1, 2) for x in (q, k, v))
-    return F.scaled_dot_product_attention(q, k, v).transpose(1, 2).flatten(2)
+    allowed = None if mask is None else mask[:, None, None].bool()
+    return F.scaled_dot_product_attention(q, k, v, attn_mask=allowed).transpose(1, 2).flatten(2)
 
 
 class DownBridge(nn.Module):
-    """P↓ (Eq. 5): one hidden state of G becomes m decision vectors. [B, d_G] -> [B, m, d_R]"""
+    """P↓: each of the m decision vectors is a learned query that reads all of G's tokens.
+
+    States of G [B, T, d_G] and mask [B, T] -> C [B, m, d_R]. This departs from Eq. 5, see issue #3.
+    """
 
     def __init__(self, sizes: Sizes):
         super().__init__()
+        self.heads, self.length = sizes.heads, sizes.decision_length
+        self.queries = nn.Parameter(torch.randn(sizes.decision, sizes.width))
+        self.norm = nn.LayerNorm(sizes.general)
+        self.key = nn.Linear(sizes.general, sizes.width, bias=False)
+        self.value = nn.Linear(sizes.general, sizes.width, bias=False)
+        self.out = nn.Linear(sizes.width, sizes.runtime, bias=False)
+
+    def forward(self, states: Tensor, mask: Tensor) -> Tensor:
+        states = self.norm(states.float())
+        queries = self.queries.expand(len(states), -1, -1)
+        read = _attend(queries, self.key(states), self.value(states), self.heads, mask)
+        return F.normalize(self.out(read), dim=-1) * self.length
+
+
+class LastTokenBridge(nn.Module):
+    """P↓ as in Eq. 5, kept for comparison: all m vectors are made from G's last token.
+
+    It has the same input norm and output length as DownBridge, so that only what is read differs.
+    """
+
+    def __init__(self, sizes: Sizes):
+        super().__init__()
+        self.length = sizes.decision_length
+        self.norm = nn.LayerNorm(sizes.general)
         self.inner = nn.Linear(sizes.general, sizes.width)
         self.outer = nn.Linear(sizes.width, sizes.decision * sizes.runtime)
         self.shape = (sizes.decision, sizes.runtime)
 
-    def forward(self, h: Tensor) -> Tensor:
-        return self.outer(F.gelu(self.inner(h.float()))).unflatten(-1, self.shape)
+    def forward(self, states: Tensor, mask: Tensor) -> Tensor:
+        h = self.norm(last_token(states, mask).float())
+        return F.normalize(self.outer(F.gelu(self.inner(h))).unflatten(-1, self.shape), dim=-1) * self.length
+
+
+def last_token(states: Tensor, mask: Tensor) -> Tensor:
+    """The state of the last real token, whichever side the padding is on. [B, T, d] -> [B, d]"""
+    last = mask.shape[1] - 1 - mask.flip(1).argmax(1)
+    return states[torch.arange(len(states), device=states.device), last]
 
 
 class UpBridge(nn.Module):
@@ -88,12 +124,12 @@ class AcceptHead(nn.Module):
 
 
 class Bridges(nn.Module):
-    """Everything that is shared by all runtimes and trained."""
+    """Everything that is shared by all runtimes and trained. `last_token_only` uses Eq. 5 for P↓."""
 
-    def __init__(self, sizes: Sizes):
+    def __init__(self, sizes: Sizes, last_token_only: bool = False):
         super().__init__()
         self.sizes = sizes
-        self.down = DownBridge(sizes)
+        self.down = LastTokenBridge(sizes) if last_token_only else DownBridge(sizes)
         self.up = UpBridge(sizes)
         self.reading = nn.ModuleList(ReadingBlock(sizes) for _ in range(sizes.reading_layers))
         self.accept = AcceptHead(sizes)

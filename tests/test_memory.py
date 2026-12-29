@@ -4,6 +4,7 @@ import random
 import pytest
 import torch
 
+from capstone.contract import Sizes
 from capstone.memory import LAYOUTS, SlotMemory
 
 DIM = 8
@@ -30,19 +31,19 @@ def same_state(a, b):
 
 
 def test_layouts_match_the_plan():
-    assert LAYOUTS["code"] == {"module": 1, "symbol": 4, "call": 2, "type": 1, "test": 3, "risk": 1}
+    assert LAYOUTS["code"] == {"module": 1, "symbol": 6, "call": 3, "type": 1, "test": 4, "risk": 1}
     assert LAYOUTS["math"] == {
         "assumption": 2,
         "definition": 2,
         "identity": 2,
-        "derivation": 3,
-        "subgoal": 2,
+        "derivation": 6,
+        "subgoal": 3,
         "dependency": 1,
     }
     for domain, counts in LAYOUTS.items():
         m = memory(domain)
-        assert len(m.types) == sum(counts.values()) == 12
-        assert m.values.shape == (12, DIM)
+        assert len(m.types) == sum(counts.values()) == Sizes().slots == 16
+        assert m.values.shape == (16, DIM)
         assert all(m.types.count(kind) == n for kind, n in counts.items())
 
 
@@ -75,7 +76,7 @@ def test_an_accepted_update_changes_only_the_selected_rows():
     p = m.propose([("symbol", "g", delta(0)), ("call", "g->f", delta(1)), ("risk", "risk", delta(2))])
     m.apply(p, accepted=True)
     assert changed_rows(before, m.values) == sorted(p.rows)
-    for i in range(12):
+    for i in range(len(m.types)):
         if i not in p.rows:
             assert torch.equal(before[i], m.values[i])  # bit-identical
     assert torch.equal(m.values[p.rows[0]], before[p.rows[0]] + delta(0))
@@ -130,31 +131,31 @@ def test_a_stale_proposal_is_refused():
 
 def test_a_full_type_reuses_its_least_recently_used_slot():
     m = memory()
-    for i, name in enumerate("abcd"):  # fills the four symbol slots
+    for i, name in enumerate("abcdef"):  # fills the six symbol slots
         m.apply(m.propose([("symbol", name, delta(i))]), accepted=True)
     m.apply(m.propose([("symbol", "a", delta(10))]), accepted=True)  # "b" is now the oldest
     oldest = m.slot_of("symbol", "b")
     before = m.values.clone()
-    p = m.propose([("symbol", "e", delta(20))])
+    p = m.propose([("symbol", "new", delta(20))])
     assert p.rows == (oldest,) and p.fresh == (True,)
     m.apply(p, accepted=True)
     assert changed_rows(before, m.values) == [oldest]  # counts as one changed row
     assert torch.equal(m.values[oldest], delta(20))  # the old entity's content is cleared
     assert m.slot_of("symbol", "b") is None
-    assert m.slot_of("symbol", "e") == oldest
+    assert m.slot_of("symbol", "new") == oldest
 
 
 def test_two_new_entities_in_a_full_type_get_different_slots():
     m = memory()
-    for i, name in enumerate("abcd"):
+    for i, name in enumerate("abcdef"):
         m.apply(m.propose([("symbol", name, delta(i))]), accepted=True)
-    p = m.propose([("symbol", "e", delta(5)), ("symbol", "f", delta(6))])
+    p = m.propose([("symbol", "x", delta(5)), ("symbol", "y", delta(6))])
     assert len(set(p.rows)) == 2
 
 
 def test_a_new_entity_never_takes_the_slot_of_another_entity_in_the_proposal():
     m = memory()
-    for i, name in enumerate("abcd"):  # fills the four symbol slots; "a" is the oldest
+    for i, name in enumerate("abcdef"):  # fills the six symbol slots; "a" is the oldest
         m.apply(m.propose([("symbol", name, delta(i))]), accepted=True)
     row_a, row_b = m.slot_of("symbol", "a"), m.slot_of("symbol", "b")
     p = m.propose([("symbol", "new", delta(5)), ("symbol", "a", delta(6))])
@@ -164,7 +165,7 @@ def test_a_new_entity_never_takes_the_slot_of_another_entity_in_the_proposal():
 def test_replaying_the_log_rebuilds_the_memory_exactly():
     m = memory()
     rng = random.Random(0)
-    names = {kind: [f"{kind}{i}" for i in range(6)] for kind in LAYOUTS["code"]}
+    names = {kind: [f"{kind}{i}" for i in range(8)] for kind in LAYOUTS["code"]}
     kinds = list(LAYOUTS["code"])
     for step in range(200):
         chosen = {}

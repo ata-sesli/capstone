@@ -4,7 +4,8 @@ import pytest
 
 from capstone.baselines import ARMS, pipeline
 from capstone.data import Item, Key
-from capstone.loop import TextMemory, Work, solve
+from capstone.loop import State, StepResult, TextMemory, Trial, Work, solve
+from capstone.multistep import TEMPLATES, make_tasks
 from capstone.runtime import Generation
 
 ITEM = Item("i", "t", "code", "Write add(a, b).", public_tests=("assert add(1, 2) == 3",))
@@ -103,6 +104,22 @@ def test_memory_stays_unchanged_when_no_attempt_is_accepted():
     memory = TextMemory("code")
     play(solve(STEPS, writer="runtime", memory=memory, attempts=2), [fenced("x = 1\n")] * 4)
     assert memory.slots.step == 0 and memory.slots.log == [] and memory.render() == ""
+
+
+@pytest.mark.parametrize("template", TEMPLATES)
+def test_memory_keeps_every_entry_of_a_generated_task(template):
+    """Issue #8: a task must not push its own earlier entries out of memory."""
+    task = make_tasks(template, 0)[0]
+    work = Work.multi_step(task, rule_visible=True)
+    memory = TextMemory(work.domain)
+    state, stored = State(work, memory), set()
+    for step in task.steps:
+        answer = fenced(step.key.solution) if work.domain == "code" else rf"\boxed{{{step.key.answer}}}"
+        state.finish(StepResult((Trial(answer, passed=True, feedback=""),), submitted=0))
+        kept = {(kind, name) for kind, name in zip(memory.slots.types, memory.slots.names, strict=True) if name}
+        assert stored <= kept
+        stored = kept
+    assert stored
 
 
 def test_a_broken_module_does_not_stop_the_next_step():
