@@ -1,6 +1,6 @@
 # Implementation plan: frozen general mind with swappable domain runtimes
 
-Date: 26 December 2026. Status: tasks 1–3 are done. The code of task 4 is done; its results are pending.
+Date: 26 December 2026. Status: tasks 1–4 are done, except for the open points listed under task 4.
 Source: `documents/hiyerarsik_birlesim_tr_v2_duzeltilmis.pdf` (5 November 2026 revision). The proposal PDF was not used.
 Training location: Google Colab. The Mac is only for writing code and running small tests.
 
@@ -179,6 +179,10 @@ No code from the datasets, the tasks or a model is run in this task.
   - One forward and backward pass with 512 + 512 tokens and batch 1 peaked at 24.3 GB and took 0.28 s with G in 16-bit. In 4-bit it took 0.34 s. Its 33.0 GB peak includes the 16-bit G that was still loaded. Measured alone on an L4 (28 December 2026), 4-bit peaked at 14.3 GB and took 0.62 s, so it fits.
   - Wiring test: after overfitting four examples, each bridge gave 4 of 4 correct answers, and 0 of 4 with swapped vectors. This does not show that the method generalises.
   - From the same start, gradients and first losses differed clearly between 16-bit and 4-bit, so bridges trained with one should not be assumed to work with the other.
+- **Precision check (29 December 2026, A100; issue #2).** The same seven inputs in 16-bit, in 4-bit, and in 16-bit with the weights rounded to 4-bit. See `results/precision-a100.json`; reproduce with `notebooks/hassasiyet.ipynb`.
+  - On six inputs the last two were identical, so the differences come from rounding the weights, not from the 4-bit layers.
+  - With the current `P↓` the gate gradients had a similar size in 4-bit (median ratio 1.03, range 0.44 to 1.30), but their direction differed on some inputs. Train and use the bridges in the same precision.
+  - The 17 to 65 times larger gradients of the first A100 report did not appear again. Their cause is not proven.
 - **Down bridge experiment (28 December 2026, L4, 4-bit G, 3 seeds; issue #3).** G reads eight rules and R must name all eight from `C` alone. Chance is about 3%. See `results/bridge-width-l4.json`; reproduce with `notebooks/kopru_deneme.ipynb`.
 
   | `P↓` reads | Vectors | Size | Accuracy |
@@ -211,6 +215,20 @@ No code from the datasets, the tasks or a model is run in this task.
 - Give B0 and B6 the same retry rule, using their own previous output and error. B2 gets the same number of candidates.
 - Add B0 (G alone), B2 (fixed generate–filter–select pipeline, since Agentless targets whole repositories) and B6 (runtime alone).
 - *Done when:* every code reference solution passes its scorer, or is listed and excluded; deliberately wrong ones fail; an endless loop is stopped; a test proves the loop cannot reach `score_hidden`; tests show that a rejected attempt is retried, that the next attempt receives the previous output and error, that memory stays unchanged, and that the loop stops after `R` attempts; all four baselines produce result files from one command, and B0 and B6 are plausible next to published scores for those models. Published K2-Horizon scores use high reasoning effort, so lower scores are expected at a lower setting.
+- **Result (29 December 2026, A100, validation split, 20 items per dataset, seed 0).** See `results/task4-a100.json`; reproduce with `notebooks/task4.ipynb` and `--split validation`.
+
+  | Arm | MBPP | GSM8K | MATH | Multi-step | Hidden rule | Seconds per item |
+  |---|---|---|---|---|---|---|
+  | B0 | 17 | 15 | 18 | 15 | 15 | 9.7 |
+  | B1 | 16 | 18 | 16 | 20 | 19 | 15.3 |
+  | B2 | 17 | 17 | 16 | 17 | 17 | 25.8 |
+  | B6 | 8 | 12 | 14 | 8 | 0 | 22.4 |
+
+  - Hidden rule: 0 of 20 without G and 19 with its instructions, so G passes on information that R does not have. B0 and B1 do not differ clearly on the other datasets (65 and 70 of 80, exact McNemar p = 0.23).
+- **Open points before the final runs:**
+  - B0 solves the whole multi-step task and boxes a later result: 4 of its 5 errors. Ask for the current step only and repeat the run.
+  - G often writes the solution into its instruction (issue #10). In 60 hidden-rule tasks the correct result appeared in 66 of 95 math steps.
+  - The multi-step tasks have 18 rules and no split. Split them before training, with some rules only in the test set.
 
 ### Phase B: training
 
@@ -232,6 +250,16 @@ No code from the datasets, the tasks or a model is run in this task.
 
 **7. Stage 3: down bridge and learned controller**
 
+- **Pilot (29 December 2026, A100, 4-bit G, no LoRA).** Only `P↓` was trained, for 800 steps on hidden-rule tasks. See `results/bridge-training-a100.json` and `notebooks/kopru_egitim.ipynb`.
+
+  | System | 60 tasks | Seconds per task |
+  |---|---|---|
+  | B1 | 52 | 20.1 |
+  | `P↓`, 3 seeds | 33.0 ± 1.0 | 3.1 |
+  | `P↓`, G given a wrong rule | 0 | 1.9 |
+
+  - With one rule per template left out of training, `P↓` solved 0 of 23 tasks with those rules and B1 solved 20. It selects among known rules and does not transmit a new one yet. Next: train on hundreds of generated rules and test on unseen ones.
+  - Handing over an instruction took a median of 16.3 s as text and 0.12 s as vectors (`results/handover-time-a100.json`, `notebooks/kopru_hiz.ipynb`).
 - Train `P↓` and `g` with the task loss, the sparsity loss (Eq. 13) and the added runtime loss (section 3, item 6).
 - Train on retries as well as first attempts: G reads the `Z` of a failed attempt and sends a new `C`, and the runtime loss is on the reference output given that `C`, the failed attempt and its error.
 - Candidates come from the rule layer; the learned layer ranks them and writes deltas.
