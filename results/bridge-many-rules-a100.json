@@ -1,0 +1,152 @@
+{
+  "commit": "f0555ad",
+  "gpu": "A100",
+  "trained": "down bridge only; G (4-bit) and R frozen, no LoRA",
+  "test": "120 one-step tasks, 30 per family; no rule occurs in training, but the four patterns are the same",
+  "runs": {
+    "short": {
+      "steps": 2500,
+      "batch": 16,
+      "lr": 0.001,
+      "training_tasks": 8000,
+      "training_rules": 5563,
+      "seeds": [
+        0,
+        1,
+        2
+      ]
+    },
+    "long": {
+      "steps": 6000,
+      "batch": 16,
+      "lr": 0.001,
+      "training_tasks": 16500,
+      "training_rules": 11268,
+      "seeds": [
+        0,
+        1
+      ]
+    }
+  },
+  "names": {
+    "yeni-kural-N": "short run, seed N, unseen rules",
+    "gorulmus-kural-0": "short run, 60 training tasks",
+    "yanlis-kural-0": "short run, G given a wrong rule",
+    "uzun-yeni-N": "long run, seed N, unseen rules",
+    "uzun-gorulmus-0": "long run, 60 training tasks",
+    "uzun-yanlis-0": "long run, G given a wrong rule",
+    "B1": "text contract, unseen rules"
+  },
+  "columns": {
+    "islem": "operation (math)",
+    "kargo": "shipping (code)",
+    "etiket": "status text (code)",
+    "kimlik": "identifier (code)",
+    "toplam": "all",
+    "kural": "rule written down exactly, first attempt",
+    "parca": "values of the rule written down correctly, first attempt",
+    "sn": "seconds per task"
+  },
+  "systems": {
+    "yeni-kural-0": {
+      "islem": "12/30",
+      "kargo": "1/30",
+      "etiket": "0/30",
+      "kimlik": "5/30",
+      "toplam": "18/120",
+      "kural": "%15",
+      "parca": "%46",
+      "sn": 0.19090902075837826
+    },
+    "gorulmus-kural-0": {
+      "islem": "7/15",
+      "kargo": "0/12",
+      "etiket": "0/18",
+      "kimlik": "12/15",
+      "toplam": "19/60",
+      "kural": "%32",
+      "parca": "%53",
+      "sn": 0.2079469928000132
+    },
+    "yanlis-kural-0": {
+      "islem": "0/30",
+      "kargo": "0/30",
+      "etiket": "0/30",
+      "kimlik": "0/30",
+      "toplam": "0/120",
+      "kural": "%13",
+      "parca": "%46",
+      "sn": 0.1913916394832995
+    },
+    "B1": {
+      "islem": "30/30",
+      "kargo": "30/30",
+      "etiket": "30/30",
+      "kimlik": "28/30",
+      "toplam": "118/120",
+      "kural": "-",
+      "parca": "-",
+      "sn": 2.0646239343832957
+    },
+    "yeni-kural-1": {
+      "islem": "1/30",
+      "kargo": "9/30",
+      "etiket": "0/30",
+      "kimlik": "19/30",
+      "toplam": "29/120",
+      "kural": "%24",
+      "parca": "%57",
+      "sn": 0.19224900513336252
+    },
+    "yeni-kural-2": {
+      "islem": "28/30",
+      "kargo": "15/30",
+      "etiket": "0/30",
+      "kimlik": "12/30",
+      "toplam": "55/120",
+      "kural": "%46",
+      "parca": "%67",
+      "sn": 0.4767097909916326
+    },
+    "uzun-yeni-0": {
+      "islem": "27/30",
+      "kargo": "28/30",
+      "etiket": "0/30",
+      "kimlik": "22/30",
+      "toplam": "77/120",
+      "kural": "%64",
+      "parca": "%74",
+      "sn": 0.19137247198335292
+    },
+    "uzun-gorulmus-0": {
+      "islem": "14/15",
+      "kargo": "12/12",
+      "etiket": "0/18",
+      "kimlik": "15/15",
+      "toplam": "41/60",
+      "kural": "%68",
+      "parca": "%77",
+      "sn": 0.20642420976667683
+    },
+    "uzun-yanlis-0": {
+      "islem": "0/30",
+      "kargo": "0/30",
+      "etiket": "0/30",
+      "kimlik": "0/30",
+      "toplam": "0/120",
+      "kural": "%63",
+      "parca": "%74",
+      "sn": 0.1913389124083854
+    },
+    "uzun-yeni-1": {
+      "islem": "30/30",
+      "kargo": "30/30",
+      "etiket": "0/30",
+      "kimlik": "17/30",
+      "toplam": "77/120",
+      "kural": "%64",
+      "parca": "%77",
+      "sn": 0.1907698408083282
+    }
+  }
+}
