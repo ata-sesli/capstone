@@ -258,8 +258,20 @@ No code from the datasets, the tasks or a model is run in this task.
   | `P↓`, 3 seeds | 33.0 ± 1.0 | 3.1 |
   | `P↓`, G given a wrong rule | 0 | 1.9 |
 
-  - With one rule per template left out of training, `P↓` solved 0 of 23 tasks with those rules and B1 solved 20. It selects among known rules and does not transmit a new one yet. Next: train on hundreds of generated rules and test on unseen ones.
+  - With one rule per template left out of training, `P↓` solved 0 of 23 tasks with those rules and B1 solved 20. It selects among known rules and does not transmit a new one yet. The many-rules pilot below follows up on this.
   - Handing over an instruction took a median of 16.3 s as text and 0.12 s as vectors (`results/handover-time-a100.json`, `notebooks/kopru_hiz.ipynb`).
+- **Many-rules pilot (29 December 2026, A100, 4-bit G, no LoRA).** Only `P↓` was trained, on one-step tasks from four rule patterns. R first writes down the rule it received, then solves the task. The test has 120 tasks whose rules do not occur in training. See `results/bridge-many-rules-a100.json` and `notebooks/task4_a100.ipynb`.
+
+  | System | Operation | Shipping | Identifier | Status text | All (120) | Seconds per task |
+  |---|---|---|---|---|---|---|
+  | B1 | 30 | 30 | 28 | 30 | 118 | 2.1 |
+  | `P↓`, 5,563 rules, 2,500 steps, 3 seeds | 12 / 1 / 28 | 1 / 9 / 15 | 5 / 19 / 12 | 0 / 0 / 0 | 18 / 29 / 55 | 0.3 |
+  | `P↓`, 11,268 rules, 6,000 steps, 2 seeds | 27 / 30 | 28 / 30 | 22 / 17 | 0 / 0 | 77 / 77 | 0.2 |
+
+  - `P↓` can transmit an unseen rule. Given a wrong rule, it solved 0 of 120, and in the long run R wrote down exactly that wrong rule in 76 of the 90 tasks without status texts.
+  - It does not transmit exact words yet: status texts scored 0, also on rules from training (0 of 18). All identifier errors were in the length; the case and the joining symbol were always right.
+  - Limits: the unseen rules are new values in the same four patterns, the tasks have one step, and the long run has two seeds. The training targets skip R's reasoning, so R answers without it; this explains part of the speed difference.
+  - Open: exact words, new kinds of rules, and the multi-step tasks with this training.
 - Train `P↓` and `g` with the task loss, the sparsity loss (Eq. 13) and the added runtime loss (section 3, item 6).
 - Train on retries as well as first attempts: G reads the `Z` of a failed attempt and sends a new `C`, and the runtime loss is on the reference output given that `C`, the failed attempt and its error.
 - Candidates come from the rule layer; the learned layer ranks them and writes deltas.
