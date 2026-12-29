@@ -1,0 +1,64 @@
+{
+  "commit": "f0555ad",
+  "steps": 800,
+  "batch": 8,
+  "lr": 0.001,
+  "columns": {
+    "ilk20": "the 20 tasks of task4-a100",
+    "hepsi": "all 60 tasks",
+    "kod": "code",
+    "mat": "math",
+    "sn": "seconds per task",
+    "kesik": "cut-off answers"
+  },
+  "systems": {
+    "kopru-0": {
+      "ilk20": "12/20",
+      "hepsi": "34/60",
+      "kod": "26/34",
+      "mat": "8/26",
+      "sn": 3.288023331733348,
+      "kesik": 1
+    },
+    "yanlis-kural-0": {
+      "ilk20": "0/20",
+      "hepsi": "0/60",
+      "kod": "0/34",
+      "mat": "0/26",
+      "sn": 1.9473768081999878,
+      "kesik": 0
+    },
+    "kopru-1": {
+      "ilk20": "13/20",
+      "hepsi": "32/60",
+      "kod": "26/34",
+      "mat": "6/26",
+      "sn": 3.9067531555000037,
+      "kesik": 1
+    },
+    "kopru-2": {
+      "ilk20": "14/20",
+      "hepsi": "33/60",
+      "kod": "22/34",
+      "mat": "11/26",
+      "sn": 2.0223941396667215,
+      "kesik": 0
+    },
+    "gorulmemis-kural": {
+      "ilk20": "0/6",
+      "hepsi": "0/23",
+      "kod": "0/14",
+      "mat": "0/9",
+      "sn": 2.308613192913032,
+      "kesik": 0
+    },
+    "B1": {
+      "ilk20": "19/20",
+      "hepsi": "52/60",
+      "kod": "31/34",
+      "mat": "21/26",
+      "sn": 20.134409528083264,
+      "kesik": 2
+    }
+  }
+}

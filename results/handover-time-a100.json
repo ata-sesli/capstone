@@ -1,0 +1,150 @@
+{
+  "gpu": "NVIDIA A100-SXM4-40GB",
+  "torch": "2.14.1+cu130",
+  "satirlar": [
+    {
+      "gorev": "prices",
+      "talimat_token": 343,
+      "talimat_bitti": true,
+      "yazi_7b": 21.31590363400028,
+      "yazi_toplam": 21.35240981700008,
+      "kopru_7b": 0.08088429300005373,
+      "kopru_toplam": 0.11647663000076136,
+      "yazma_sn": 3.4630683310006134,
+      "yazma_token": 98,
+      "yazma_bitti": true
+    },
+    {
+      "gorev": "prices",
+      "talimat_token": 324,
+      "talimat_bitti": true,
+      "yazi_7b": 20.02585523200105,
+      "yazi_toplam": 20.063011608001034,
+      "kopru_7b": 0.08045817800120858,
+      "kopru_toplam": 0.11623769400102901,
+      "yazma_sn": 3.3353698609989806,
+      "yazma_token": 94,
+      "yazma_bitti": true
+    },
+    {
+      "gorev": "stock",
+      "talimat_token": 183,
+      "talimat_bitti": true,
+      "yazi_7b": 11.3097774989983,
+      "yazi_toplam": 11.345464375999654,
+      "kopru_7b": 0.08165013399957388,
+      "kopru_toplam": 0.11718080500031647,
+      "yazma_sn": 2.3275136500014924,
+      "yazma_token": 66,
+      "yazma_bitti": true
+    },
+    {
+      "gorev": "stock",
+      "talimat_token": 265,
+      "talimat_bitti": true,
+      "yazi_7b": 16.29509952400076,
+      "yazi_toplam": 16.332249078999666,
+      "kopru_7b": 0.07932100400103081,
+      "kopru_toplam": 0.11493123100080993,
+      "yazma_sn": 4.496215041999676,
+      "yazma_token": 127,
+      "yazma_bitti": true
+    },
+    {
+      "gorev": "bill",
+      "talimat_token": 106,
+      "talimat_bitti": true,
+      "yazi_7b": 6.590183521000654,
+      "yazi_toplam": 6.62751400200068,
+      "kopru_7b": 0.07985128099971917,
+      "kopru_toplam": 0.11762088399882487,
+      "yazma_sn": 2.8719771380001475,
+      "yazma_token": 82,
+      "yazma_bitti": true
+    },
+    {
+      "gorev": "bill",
+      "talimat_token": 117,
+      "talimat_bitti": true,
+      "yazi_7b": 7.240677083000264,
+      "yazi_toplam": 7.2765716720005,
+      "kopru_7b": 0.07981585400011681,
+      "kopru_toplam": 0.11666549199981091,
+      "yazma_sn": 4.509331335999377,
+      "yazma_token": 128,
+      "yazma_bitti": true
+    },
+    {
+      "gorev": "print_shop",
+      "talimat_token": 262,
+      "talimat_bitti": true,
+      "yazi_7b": 16.183847111000432,
+      "yazi_toplam": 16.22373705100108,
+      "kopru_7b": 0.07952839399877121,
+      "kopru_toplam": 0.11632967900004587,
+      "yazma_sn": 2.4552288679988123,
+      "yazma_token": 69,
+      "yazma_bitti": true
+    },
+    {
+      "gorev": "print_shop",
+      "talimat_token": 222,
+      "talimat_bitti": true,
+      "yazi_7b": 13.71223197299878,
+      "yazi_toplam": 13.749484514999494,
+      "kopru_7b": 0.07929675100058375,
+      "kopru_toplam": 0.11461026899996796,
+      "yazma_sn": 47.90288113099996,
+      "yazma_token": 1367,
+      "yazma_bitti": true
+    },
+    {
+      "gorev": "savings",
+      "talimat_token": 305,
+      "talimat_bitti": true,
+      "yazi_7b": 18.821882640000695,
+      "yazi_toplam": 18.858038581000073,
+      "kopru_7b": 0.08014494799863314,
+      "kopru_toplam": 0.11654369600000791,
+      "yazma_sn": 5.832680102999802,
+      "yazma_token": 163,
+      "yazma_bitti": true
+    },
+    {
+      "gorev": "savings",
+      "talimat_token": 347,
+      "talimat_bitti": true,
+      "yazi_7b": 21.46518461300002,
+      "yazi_toplam": 21.50784811899939,
+      "kopru_7b": 0.07974448599998141,
+      "kopru_toplam": 0.11561904900008813,
+      "yazma_sn": 4.981213384000512,
+      "yazma_token": 142,
+      "yazma_bitti": true
+    },
+    {
+      "gorev": "operation",
+      "talimat_token": 262,
+      "talimat_bitti": true,
+      "yazi_7b": 16.205748672999107,
+      "yazi_toplam": 16.241558273999544,
+      "kopru_7b": 0.07879556999978377,
+      "kopru_toplam": 0.11526764599875605,
+      "yazma_sn": 1.5867697129997396,
+      "yazma_token": 44,
+      "yazma_bitti": true
+    },
+    {
+      "gorev": "operation",
+      "talimat_token": 324,
+      "talimat_bitti": true,
+      "yazi_7b": 20.04840449599942,
+      "yazi_toplam": 20.08744840899999,
+      "kopru_7b": 0.0808234550004272,
+      "kopru_toplam": 0.11722240000017337,
+      "yazma_sn": 2.426771620999716,
+      "yazma_token": 69,
+      "yazma_bitti": true
+    }
+  ]
+}
