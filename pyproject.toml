@@ -32,3 +32,4 @@ dev = [
 
 [tool.ruff]
 line-length = 120
+extend-exclude = ["notebooks/task4_a100.ipynb"] # record of a Colab session, kept as it ran
