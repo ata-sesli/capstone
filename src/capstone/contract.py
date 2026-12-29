@@ -13,7 +13,8 @@ if TYPE_CHECKING:
 class Sizes:
     general: int = 4096  # d_G, hidden size of G
     runtime: int = 1536  # d_R, hidden size of the runtime
-    decision: int = 8  # m, vectors in C
+    decision: int = 32  # m, vectors in C
+    decision_length: float = 0.95  # length of each vector in C, the median length of R's word vectors
     summary: int = 16  # n, vectors in Z
     slots: int = 16  # K, rows in the slot memory
     width: int = 1024  # inner width of all bridges

@@ -46,15 +46,14 @@ class GeneralMind:
             self._summary = previous
 
     def think(self, ids: Tensor, mask: Tensor) -> tuple[Tensor, Tensor]:
-        """Return h_t (last token) and the pooled state, both [B, d_G].
+        """Return the states of all tokens [B, T, d_G], which P↓ reads, and their mean [B, d_G].
 
         Both come from after the final layer, so they depend on Z. That is what makes a retry's C differ.
         """
         states = self.model.model(input_ids=ids, attention_mask=mask, use_cache=False).last_hidden_state
-        last = mask.shape[1] - 1 - mask.flip(1).argmax(1)
         weights = mask.unsqueeze(-1).to(torch.float32)
         mean = (states.float() * weights).sum(1) / weights.sum(1)
-        return states[torch.arange(len(states), device=states.device), last], mean
+        return states, mean
 
     def detach(self) -> None:
         """Remove the hooks, giving back the original model."""

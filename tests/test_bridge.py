@@ -1,7 +1,7 @@
 import pytest
 import torch
 
-from capstone.bridge import Bridges, prepend
+from capstone.bridge import Bridges, last_token, prepend
 from capstone.contract import Sizes
 from capstone.general_mind import GeneralMind, reading_positions
 from capstone.models import GENERAL, RUNTIME, tiny
@@ -37,15 +37,19 @@ def test_shapes(bridges, general):
     z, z_delta = summary(bridges)
     assert z.shape == (2, SIZES.summary, SIZES.general)
     assert z_delta.shape == (2, SIZES.general)
-    h, h_mean = general.think(IDS, MASK)
-    assert bridges.down(h).shape == (2, SIZES.decision, SIZES.runtime)
+    states, h_mean = general.think(IDS, MASK)
+    assert states.shape == (2, 10, SIZES.general)
+    for down in (bridges.down, Bridges(SIZES, last_token_only=True).down):
+        assert down(states, MASK).shape == (2, SIZES.decision, SIZES.runtime)
     assert bridges.accept(h_mean, z_delta).shape == (2,)
 
 
-def test_real_size_is_one_to_two_percent_of_the_general_mind():
+@pytest.mark.parametrize(("last_token_only", "million"), [(False, 85), (True, 129)])
+def test_real_size_stays_below_two_percent_of_the_general_mind(last_token_only, million):
     with torch.device("meta"):
-        size = sum(p.numel() for p in Bridges(Sizes()).parameters())
-    assert 0.01 <= size / 8_999_178_240 <= 0.02
+        size = sum(p.numel() for p in Bridges(Sizes(), last_token_only).parameters())
+    assert round(size / 1e6) == million
+    assert size / 8_999_178_240 <= 0.02
 
 
 def test_reading_layers_are_evenly_spaced_and_leave_layers_after_them():
@@ -97,27 +101,46 @@ def test_generation_agrees_with_and_without_cache_while_reading(bridges, general
 
 def test_the_decision_depends_on_what_g_read(bridges, general):
     open_gates(bridges)
-    first = bridges.down(general.think(IDS, MASK)[0])
+    first = bridges.down(general.think(IDS, MASK)[0], MASK)
     with general.reading(summary(bridges)[0]):
-        assert not torch.allclose(bridges.down(general.think(IDS, MASK)[0]), first)
+        assert not torch.allclose(bridges.down(general.think(IDS, MASK)[0], MASK), first)
 
 
-def test_padding_side_does_not_change_which_token_is_last(general):
+def test_padding_does_not_change_the_decision(bridges, general):
+    eq5 = Bridges(SIZES, last_token_only=True)
     alone, _ = general.think(IDS[:1], MASK[:1])
     padding = torch.zeros(1, 3, dtype=torch.long)
     for order in (1, -1):
         ids = torch.cat([IDS[:1], padding][::order], dim=1)
         mask = torch.cat([MASK[:1], padding][::order], dim=1)
-        assert torch.allclose(general.think(ids, mask)[0], alone, atol=1e-4)
+        states, _ = general.think(ids, mask)
+        assert torch.allclose(last_token(states, mask), alone[:, -1], atol=1e-4)
+        for down in (bridges.down, eq5.down):
+            assert torch.allclose(down(states, mask), down(alone, MASK[:1]), atol=1e-4)
+
+
+def test_the_down_bridge_reads_every_token_and_eq_5_only_the_last():
+    torch.manual_seed(4)
+    states = torch.randn(1, 10, SIZES.general)
+    changed = states.clone()
+    changed[0, 2] += 1.0
+    all_tokens, eq5 = Bridges(SIZES).down, Bridges(SIZES, last_token_only=True).down
+    assert not torch.allclose(all_tokens(changed, MASK[:1]), all_tokens(states, MASK[:1]))
+    assert torch.equal(eq5(changed, MASK[:1]), eq5(states, MASK[:1]))
+
+
+def test_decision_vectors_are_as_long_as_word_vectors(bridges):
+    lengths = bridges.down(100 * torch.randn(2, 10, SIZES.general), MASK).norm(dim=-1)
+    assert torch.allclose(lengths, torch.full_like(lengths, SIZES.decision_length))
 
 
 def test_gradient_reaches_the_down_bridge_through_the_frozen_runtime(bridges, general):
     runtime = tiny(RUNTIME, hidden=32, layers=2).requires_grad_(False)
-    decision = bridges.down(general.think(IDS, MASK)[0])
+    decision = bridges.down(general.think(IDS, MASK)[0], MASK)
     embeds, mask = prepend(decision, runtime.get_input_embeddings()(IDS), MASK)
     assert embeds.shape == (2, SIZES.decision + 10, SIZES.runtime) and mask.shape == embeds.shape[:2]
     runtime(inputs_embeds=embeds, attention_mask=mask).logits.logsumexp(-1).sum().backward()
-    assert bridges.down.inner.weight.grad.abs().sum() > 0
+    assert bridges.down.queries.grad.abs().sum() > 0
     assert all(p.grad is None for p in runtime.parameters())
 
 
