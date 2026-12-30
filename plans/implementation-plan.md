@@ -342,6 +342,46 @@ No code from the datasets, the tasks or a model is run in this task.
 
 - Only if tasks 1–12 are finished and stage 3 passed its check. The reward comes only from the verifier, on training-split items.
 
+### Draft: asking G during a step, and long tasks
+
+**Status: draft of 30 December 2026.** Nothing here is built. It adds to tasks 5–12 and changes none of them until the team approves it (section 10, item 7). All of it is [Addition].
+
+**D1. R can ask G while it works**
+
+Today G sends `C` once per attempt and hears back only after the check. With D1:
+
+1. R pauses at fixed points, such as after a function or a derivation step.
+2. A small trained gate reads R's hidden states and decides whether to continue or ask.
+3. To ask, a bridge turns R's hidden states of this attempt into 32 question vectors. They are also how G sees the unfinished work.
+4. G reads the question after the task it has already read, whose cache is kept. `P↓` turns the new states into 32 answer vectors.
+5. R continues from where it paused. The first 32 vectors (the instruction) stay in place; the answer is a second block with its own learned mark.
+
+- Only R starts an exchange. G interrupting R is left for later, because G would have to keep watching.
+- G, the checker, the slot memory and the retry rules stay the same. Questions and answers are never written to memory.
+- What changes in the design:
+  - `Runtime.execute` returns a finished artifact, so it needs a way to pause and continue.
+  - The question bridge reads hidden states, while `C↑` reads slots. B4 already replaces the slots with hidden states, so B4 must be redefined if D1 is adopted.
+  - B1 needs a version in which R may ask in text. Otherwise a gain could come from asking and not from the vectors.
+- **New tasks are needed.** In the current one-step tasks the first `C` can already hold everything. In the new ones each side knows something the other does not: G has a rulebook of about 20 rules, and only R sees the case that decides which rule applies.
+- **Order of the tests:**
+  1. Always ask once, without a gate. The correct question must clearly beat a question taken from another task and beat not asking.
+  2. Add the gate, with tasks that need no question mixed in. Its label is whether asking changes a wrong result into a right one, not whether R looks unsure. It must beat asking at random equally often.
+  3. Allow several questions in longer tasks.
+- If test 1 fails, stop and leave D1 out.
+
+**D2. Long tasks, such as a whole script or a long derivation**
+
+What exists: every step starts with a new prompt that holds the current module or the earlier results, not the old reasoning. G reads notes on accepted work from at most 16 slots. This works with text notes; the vector version is not trained.
+
+What is missing:
+
+- **Splitting.** The multi-step tasks arrive already divided into steps. For an open task, G must write the list of steps first, as text. The public checks of each step must come from the task, or the step is marked as unchecked. G's list must not be treated as proof that a step is right.
+- **Compaction inside a step.** Reasoning and answer share a limit of 2,048 tokens, and longer output is cut off. A step that reaches the limit is split into smaller steps, since R's reasoning is already dropped between steps.
+
+Code and final results stay as exact text and are never replaced by vectors, because `P↓` still gets some words wrong. In D1, G reads 32 vectors instead of R's full text, which also keeps G's context short.
+
+**When.** Test 1 of D1 comes before task 6, on short tasks. Then D2. Then both together: R asks during the steps of a long task that G has split.
+
 ## 7. Order and dependencies
 
 ```
@@ -377,6 +417,7 @@ Reduce seeds from three to one for tier 3 before dropping it. Report anything dr
 4. **Precision of G: open.** 16-bit fits on the A100 and was slightly faster; an L4 needs 4-bit, which fits there with 14.3 GB. The larger gate gradients in 4-bit appeared again on the L4 and are still unexplained. Section 2 still says 4-bit. Choose one before stage 2 and keep it in every arm.
 5. **Feedback loop: approved** on 26 December 2026. A rejection is always retried, checks run before the summary, and R sees its previous output and error (section 3, items 3 and 4).
 6. **Shape of `P↓`: approved** by the team on 29 December 2026 (issue #3). It reads all of G's tokens with learned queries, with `m = 32`. The Eq. 5 version stays available as `Bridges(sizes, last_token_only=True)`. The proposal must state this departure from Eq. 5.
+7. **Asking G during a step, and long tasks: open.** Drafted on 30 December 2026 at the end of section 6. Only R may start an exchange for now. Decide after the first test, in which R always asks once.
 
 ## Sources for facts outside the paper
 
