@@ -8,11 +8,13 @@ Running the same command again continues where it stopped. It executes model-wri
 import argparse
 import json
 import random
+import re
 import subprocess
 import time
 from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import asdict, dataclass, replace
+from fractions import Fraction
 from pathlib import Path
 
 from capstone import models
@@ -60,8 +62,8 @@ def apply_reference_check(examples: Iterable[Example], report: dict) -> list[Exa
     return kept
 
 
-def multistep_tasks(seeds: int, rule_visible: bool) -> list[Task]:
-    found = (task for name in TEMPLATES for seed in range(seeds) for task in make_tasks(name, seed))
+def multistep_tasks(seeds: int, split: str, rule_visible: bool) -> list[Task]:
+    found = (task for name in TEMPLATES for seed in range(seeds) for task in make_tasks(name, seed, split))
     return [Task.multi_step(task, rule_visible) for task in found]
 
 
@@ -69,7 +71,7 @@ def load_tasks(dataset: str, split: str, report: dict, seed: int, limit: int | N
     """A fixed random order, so a larger limit adds items and keeps the earlier ones."""
     if dataset.startswith("multistep"):
         broken = {id.rsplit("/", 1)[0] for id in report["excluded"]}
-        tasks = [t for t in multistep_tasks(SEEDS, dataset == "multistep") if t.work.id not in broken]
+        tasks = [t for t in multistep_tasks(SEEDS, split, dataset == "multistep") if t.work.id not in broken]
     else:
         examples = [e for e in load_benchmarks()[split] if e.item.source == dataset]
         tasks = [Task.single(e) for e in apply_reference_check(examples, report)]
@@ -95,6 +97,24 @@ def _read(path: Path) -> list[dict]:
     return rows
 
 
+def reveals_solution(domain: str, decision: str, answer: str | None, shown: str) -> bool:
+    """Whether G's instruction already holds the solution, so that R could copy it.
+
+    Code: a code block or a function definition. Math: the correct number, unless the question itself (`shown`)
+    states it. Answers that are not numbers, and code described in words, are missed, so this is a lower bound.
+    """
+    if domain == "code":
+        return bool(re.search(r"```|\bdef \w+\(", decision))
+
+    def numbers(text: str) -> set[Fraction]:
+        text = re.sub(r"\\d?frac\{(\d+)\}\{(\d+)\}", r"\1/\2", text)
+        text = re.sub(r"(?<=\d)(?:,|\{,\})(?=\d{3})", "", text)
+        found = re.findall(r"\d+(?:\.\d+)?(?:/0*[1-9]\d*)?", text)
+        return {Fraction(a) / Fraction(b or 1) for a, _, b in (n.partition("/") for n in found)}
+
+    return bool(numbers(answer or "") & numbers(decision) - numbers(shown))
+
+
 def _row(task: Task, arm: str, results: list[StepResult], settings: dict) -> dict:
     steps = []
     for item, key, result in zip(task.work.items, task.keys, results, strict=True):
@@ -106,6 +126,7 @@ def _row(task: Task, arm: str, results: list[StepResult], settings: dict) -> dic
                     "correct": score_hidden(item, key, trial.answer),
                     "passed": trial.passed,
                     "decision": trial.decision,
+                    "reveals_solution": reveals_solution(item.domain, trial.decision, key.answer, task.work.general),
                     "answer": trial.answer,
                     "feedback": trial.feedback,
                     "calls": calls,
@@ -199,6 +220,8 @@ def summarize(rows: list[dict]) -> dict:
         "tokens_per_item": tokens,
         "seconds_per_item": sum(c["seconds"] for c in calls) / n,
     }
+    if told := [trial for trial in trials if trial["decision"]]:
+        summary["instructions_with_solution"] = sum(t["reveals_solution"] for t in told) / len(told)
     if rows[0]["arm"] != "B2":  # its candidates are drawn side by side, not one after the other
         summary["accuracy_after_attempt"] = [sum(right_after(r, k) for r in rows) / n for k in range(1, ATTEMPTS + 1)]
     return summary

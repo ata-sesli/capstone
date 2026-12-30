@@ -226,9 +226,10 @@ No code from the datasets, the tasks or a model is run in this task.
 
   - Hidden rule: 0 of 20 without G and 19 with its instructions, so G passes on information that R does not have. B0 and B1 do not differ clearly on the other datasets (65 and 70 of 80, exact McNemar p = 0.23).
 - **Open points before the final runs:**
-  - B0 solves the whole multi-step task and boxes a later result: 4 of its 5 errors. Ask for the current step only and repeat the run.
-  - G often writes the solution into its instruction (issue #10). In 60 hidden-rule tasks the correct result appeared in 66 of 95 math steps.
-  - The multi-step tasks have 18 rules and no split. Split them before training, with some rules only in the test set.
+  - B0 solves the whole multi-step task and boxes a later result: 4 of its 5 errors. Left for later as issue #13.
+  - G often writes the solution into its instruction (issue #10). In 60 hidden-rule tasks, 73 of 95 math instructions held the correct result and 70 of 136 code instructions held code. The prompt now forbids both, and `summary.json` reports the remaining share as `instructions_with_solution`. The effect of the new prompt has not been measured yet.
+  - The multi-step tasks now have train, validation and test splits that share no rule. Each template has a pattern with numbers, whose values are divided among the splits, and one kind of rule that only the test split has. `bill` and `print_shop` have only 4 validation and 5 test rules each.
+  - Repeating the baselines is optional and does not affect the next steps: they already showed that the division of labour works. From now on our system is compared directly with B1 on hidden-rule tasks. Both changes make the B1 and multi-step numbers above incomparable with new runs, so B1 runs once on any new tasks we use. Run `capstone.validate` on Colab before using the new multi-step tasks.
 
 ### Phase B: training
 

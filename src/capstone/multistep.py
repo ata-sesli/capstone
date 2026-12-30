@@ -2,6 +2,9 @@
 
 Every template has several rules that fit the same instructions but give different results. A runtime
 that is not shown the rule can only follow it if the general mind passes it on.
+
+No rule is in two splits. Each template has three fixed rules, one of them only in the test split, and a pattern with
+numbers that gives many more.
 """
 
 import argparse
@@ -13,6 +16,8 @@ from fractions import Fraction
 from pathlib import Path
 
 from capstone.data import Key
+
+SPLITS = ("train", "validation", "test")
 
 
 @dataclass(frozen=True)
@@ -56,7 +61,24 @@ def _raises(call: str) -> str:
     return f"try:\n    {call}\nexcept ValueError:\n    pass\nelse:\n    raise AssertionError('expected ValueError')"
 
 
-def _prices(rng: random.Random) -> list[tuple]:
+def _numbers(rng: random.Random, split: str, *ranges: range) -> list[int]:
+    """Draw the numbers of a rule. Their sum decides the split, so a rule cannot be in two of them."""
+    while True:
+        numbers = [rng.choice(r) for r in ranges]
+        if ("test", "validation", "train", "train", "train")[sum(numbers) % 5] == split:
+            return numbers
+
+
+def _rules(split: str, fixed: list, only_in_test: int, numbered: Callable[[], tuple]) -> list:
+    """The rules for one task: fixed ones of this split, and new ones from the pattern with numbers."""
+    if split == "train":
+        return [rule for i, rule in enumerate(fixed) if i != only_in_test] + [numbered(), numbered()]
+    if split == "validation":
+        return [numbered() for _ in range(3)]
+    return [fixed[only_in_test], numbered(), numbered()]
+
+
+def _prices(rng: random.Random, split: str) -> list[tuple]:
     a, b, c = rng.sample(range(2, 40), 3)
     percent = rng.choice([10, 20, 25, 50])
     good, bad = [a, b, c], [a, -b, c]
@@ -83,9 +105,18 @@ def _prices(rng: random.Random) -> list[tuple]:
         f"assert cheapest({good}) == {min(good)}",
     ]
     calls = [f"order_total({bad})", f"average_price({bad})", f"discounted_total({bad}, {percent})", f"cheapest({bad})"]
-    kept = a + c
-    variants = []
-    for rule, check, guard, outcomes in (
+
+    def results(used: list[int]) -> list[str]:
+        total = sum(used)
+        values = [total, float(Fraction(total, len(used))), float(Fraction(total * (100 - percent), 100)), min(used)]
+        return [f"assert {call} == {value}" for call, value in zip(calls, values, strict=True)]
+
+    def numbered() -> tuple:
+        (n,) = _numbers(rng, split, range(1, 100))
+        check = f"def _check(prices):\n    return [p if p >= 0 else {n} for p in prices]\n"
+        return f"Count every invalid price as {n}.", check, "", results([a, n, c])
+
+    fixed = [
         (
             "If any price is invalid, raise ValueError.",
             (
@@ -99,12 +130,7 @@ def _prices(rng: random.Random) -> list[tuple]:
             "Ignore invalid prices and use only the valid ones.",
             "def _check(prices):\n    return [p for p in prices if p >= 0]\n",
             "",
-            [
-                f"assert {call} == {value}"
-                for call, value in zip(
-                    calls, [kept, float(Fraction(kept, 2)), float(Fraction(kept * (100 - percent), 100)), min(a, c)]
-                )
-            ],
+            results([a, c]),
         ),
         (
             "If any price is invalid, the function returns None.",
@@ -112,7 +138,9 @@ def _prices(rng: random.Random) -> list[tuple]:
             "    if prices is None:\n        return None\n",
             [f"assert {call} is None" for call in calls],
         ),
-    ):
+    ]
+    variants = []
+    for rule, check, guard, outcomes in _rules(split, fixed, 0, numbered):
         use = f"    prices = _check(prices)\n{guard}"
         average = "    return sum(prices) / len(prices) if prices else 0\n"
         checked = f"{check}\n\ndef order_total(prices):\n{use}    return sum(prices)\n\n\ndef average_price(prices):\n{use}{average}"
@@ -133,7 +161,7 @@ def _prices(rng: random.Random) -> list[tuple]:
     return [("code", "Extend a small module that works with order prices.", start, *v) for v in variants]
 
 
-def _stock(rng: random.Random) -> list[tuple]:
+def _stock(rng: random.Random, split: str) -> list[tuple]:
     x, y, z = rng.sample(["bolts", "nuts", "screws", "washers", "hinges", "nails"], 3)
     n, more = rng.randint(3, 20), rng.randint(2, 15)
     start = "def count(stock, name):\n    return stock.get(name, 0)\n"
@@ -145,12 +173,19 @@ def _stock(rng: random.Random) -> list[tuple]:
         "Add `rename_item(stock, old, new)`, which moves the count of `old` to `new`, adding to any count "
         "`new` already has. `old` is always present and differs from `new`." + suffix,
     ]
-    before = {x: n, y: more}
+    before, full = {x: n, y: more}, {x: 39, y: 39}
     cases = [
         (f"add_item(s, {x!r}, {more})", {x: n + more, y: more}),
         (f"remove_item(s, {y!r})", {x: n}),
         (f"merge(s, {{{x!r}: {more}, {z!r}: 1}})", {x: n + more, y: more, z: 1}),
         (f"rename_item(s, {x!r}, {y!r})", {y: n + more}),
+    ]
+    # The same calls with counts that pass every limit a rule can set.
+    large = [
+        (f"add_item(s, {x!r}, 100)", {x: 139, y: 39}),
+        (f"remove_item(s, {y!r})", {x: 39}),
+        (f"merge(s, {{{x!r}: 100, {z!r}: 1}})", {x: 139, y: 39, z: 1}),
+        (f"rename_item(s, {x!r}, {y!r})", {y: 78}),
     ]
     # Accepts every rule: the result is in `r` or, when nothing is returned, in `s`.
     public = [f"s = {before}\nr = {call}\nassert (s if r is None else r) == {after}" for call, after in cases]
@@ -166,32 +201,52 @@ def _stock(rng: random.Random) -> list[tuple]:
         "    for name, amount in other.items():\n        stock[name] = stock.get(name, 0) + amount\n",
         "    amount = stock.pop(old)\n    stock[new] = stock.get(new, 0) + amount\n",
     ]
-    variants = []
-    for rule, first, last, check in (
-        (
-            "Functions that change stock update the given dictionary and return None.",
-            "",
-            "",
-            "assert r is None and s == {after}",
-        ),
+    in_place = (
+        "Functions that change stock update the given dictionary and return None.",
+        "",
+        "",
+        "assert r is None and s == {after}",
+        None,
+    )
+    returned = (
+        "Functions that change stock update the given dictionary and also return that same dictionary.",
+        "",
+        "    return stock\n",
+        "assert r is s and s == {after}",
+        None,
+    )
+
+    def numbered() -> tuple:
+        rule, first, last, check, _ = rng.choice([in_place, returned])
+        (limit,) = _numbers(rng, split, range(40, 76))
+        rule += f" No count goes above {limit}: a higher count becomes {limit}."
+        cap = f"    for key in stock:\n        stock[key] = min(stock[key], {limit})\n"
+        return rule, first, cap + last, check, limit
+
+    fixed = [
+        in_place,
         (
             "Functions that change stock leave the given dictionary untouched and return a new one.",
             "    stock = dict(stock)\n",
             "    return stock\n",
             "assert r == {after} and s == {before}",
+            None,
         ),
-        (
-            "Functions that change stock update the given dictionary and also return that same dictionary.",
-            "",
-            "    return stock\n",
-            "assert r is s and s == {after}",
-        ),
-    ):
+        returned,
+    ]
+    variants = []
+    for rule, first, last, check, limit in _rules(split, fixed, 1, numbered):
         modules, module = [], start
         for signature, body in zip(signatures, bodies):
             module += f"\n\ndef {signature}:\n{first}{body}{last}"
             modules.append(module)
-        hidden = [[f"s = {before}\nr = {call}\n{check.format(after=after, before=before)}"] for call, after in cases]
+        hidden = []
+        for step in zip(cases, large, strict=True):
+            tests = []
+            for (call, after), given in zip(step, (before, full), strict=True):
+                kept = {name: min(count, limit or count) for name, count in after.items()}
+                tests.append(f"s = {given}\nr = {call}\n{check.format(after=kept, before=given)}")
+            hidden.append(tests)
         variants.append((rule, _code_steps(instructions, modules, public, hidden)))
     return [
         ("code", "Extend a small module that tracks how many of each item are in stock.", start, *v) for v in variants
@@ -209,7 +264,10 @@ ROUNDING: tuple[tuple[str, str, Callable[[int, int], int]], ...] = (
 )
 
 
-def _bill(rng: random.Random) -> list[tuple]:
+DIRECTIONS: dict[str, Callable[[int, int], int]] = {"down": lambda n, d: n // d, "up": lambda n, d: -(-n // d)}
+
+
+def _bill(rng: random.Random, split: str) -> list[tuple]:
     def amounts(numerator: Callable[[int], int], denominator: int) -> list[int]:
         """One amount just above a whole cent and one just below, so all three rules give different results."""
         low = [c for c in range(1001, 1200) if 0 < numerator(c) % denominator * 2 < denominator]
@@ -218,7 +276,7 @@ def _bill(rng: random.Random) -> list[tuple]:
 
     percent, people = rng.choice([7, 9, 13, 19]), rng.choice([3, 7, 9])
     start = "def subtotal(items):\n    return sum(items)\n"
-    suffix = " Fractions of a cent follow the project rule."
+    suffix = " Rounding follows the project rule."
     instructions = [
         "Add `tax(cents, percent)`, which returns `percent` percent of `cents`." + suffix,
         "Add `service_fee(cents)`, which returns 2.5 percent of `cents`." + suffix,
@@ -228,16 +286,37 @@ def _bill(rng: random.Random) -> list[tuple]:
             "Use the existing functions, so each of them rounds its own result."
         ),
     ]
+    even = 27720  # a multiple of 1 to 12, so no rule has to round the results of the public tests
     public = [
-        f"assert tax(1000, {percent}) == {10 * percent}",
-        "assert service_fee(1000) == 25",
-        f"assert split({people * 100}, {people}) == 100",
-        f"assert share_of_bill([{people * 60}, {people * 40}], {percent}, {people}) == {100 + percent}",
+        f"assert tax({even * 100}, {percent}) == {even * percent}",
+        f"assert service_fee({even * 40}) == {even}",
+        f"assert split({even * people}, {people}) == {even}",
+        (
+            f"assert share_of_bill([{even * people * 60}, {even * people * 40}], {percent}, {people}) == "
+            f"{even * (100 + percent)}"
+        ),
     ]
     taxed, charged = amounts(lambda c: c * percent, 100), amounts(lambda c: c * 25, 1000)
     shared, billed = amounts(lambda c: c, people), rng.sample(range(1001, 1200), 6)
+
+    def numbered() -> tuple:
+        direction = rng.choice(list(DIRECTIONS))
+        (n,) = _numbers(rng, split, range(2, 13))
+        divide = DIRECTIONS[direction]
+        quotient = (
+            f"numerator // (denominator * {n})" if direction == "down" else f"-(-numerator // (denominator * {n}))"
+        )
+        return (
+            f"Every new function rounds its result {direction} to a multiple of {n} cents.",
+            f"    return {quotient} * {n}\n",
+            lambda numerator, denominator: divide(numerator, denominator * n) * n,
+        )
+
+    fixed = [
+        (f"All amounts are whole cents. Round every fraction of a cent {name}.", *rest) for name, *rest in ROUNDING
+    ]
     variants = []
-    for name, body, rounded in ROUNDING:
+    for rule, body, rounded in _rules(split, fixed, 2, numbered):
         module = f"{start}\n\ndef _divide(numerator, denominator):\n{body}"
         modules = []
         for definition in (
@@ -261,7 +340,6 @@ def _bill(rng: random.Random) -> list[tuple]:
                 for c in billed
             ],
         ]
-        rule = f"All amounts are whole cents. Round every fraction of a cent {name}."
         variants.append((rule, _code_steps(instructions, modules, public, hidden)))
     return [("code", "Extend a small module that calculates restaurant bills.", start, *v) for v in variants]
 
@@ -285,9 +363,9 @@ def _math_variants(goal: str, start: str, instructions: list[str], solved: list[
     ]
 
 
-def _print_shop(rng: random.Random) -> list[tuple]:
+def _print_shop(rng: random.Random, split: str) -> list[tuple]:
     machines, pack, grams, roll = rng.randint(3, 9), rng.randint(12, 30), rng.randint(35, 80), rng.randint(90, 160)
-    pages = rng.randint(2000, 6000)
+    pages = rng.randint(20000, 60000)
 
     def solve(adjust: Callable[[Fraction], Fraction | int]) -> list:
         per_machine = adjust(Fraction(pages, machines))
@@ -295,8 +373,16 @@ def _print_shop(rng: random.Random) -> list[tuple]:
         weight = adjust(Fraction(packs) * grams)
         return [per_machine, packs, weight, adjust(Fraction(weight) / roll)]
 
+    def numbered() -> tuple:
+        direction = rng.choice(list(DIRECTIONS))
+        (n,) = _numbers(rng, split, range(2, 13))
+        return (
+            f"Round every result {direction} to a multiple of {n} before using it.",
+            solve(lambda v: DIRECTIONS[direction](v.numerator, v.denominator * n) * n),
+        )
+
     return _math_variants(
-        "Plan the wrapping paper for a print shop. Results that are not whole numbers follow the shop's rule, "
+        "Plan the wrapping paper for a print shop. Rounding follows the shop's rule, "
         "and each step uses the result of the step before.",
         f"{pages} pages are shared equally by {machines} machines. Pages are bundled in packs of {pack}. "
         f"Each pack needs {grams} g of wrapping paper, which comes in rolls of {roll} g.",
@@ -306,21 +392,26 @@ def _print_shop(rng: random.Random) -> list[tuple]:
             "How many grams of wrapping paper does each machine need?",
             "How many rolls does each machine need?",
         ],
-        [
-            (
-                "Round every result down to a whole number before using it.",
-                solve(lambda v: v.numerator // v.denominator),
-            ),
-            (
-                "Round every result up to a whole number before using it.",
-                solve(lambda v: -(-v.numerator // v.denominator)),
-            ),
-            ("Never round. Keep every result as an exact fraction.", solve(lambda v: v)),
-        ],
+        _rules(
+            split,
+            [
+                (
+                    "Round every result down to a whole number before using it.",
+                    solve(lambda v: v.numerator // v.denominator),
+                ),
+                (
+                    "Round every result up to a whole number before using it.",
+                    solve(lambda v: -(-v.numerator // v.denominator)),
+                ),
+                ("Never round. Keep every result as an exact fraction.", solve(lambda v: v)),
+            ],
+            0,
+            numbered,
+        ),
     )
 
 
-def _savings(rng: random.Random) -> list[tuple]:
+def _savings(rng: random.Random, split: str) -> list[tuple]:
     balance, percent, fee = rng.randrange(1000, 9000, 1000), rng.choice([5, 10, 20]), rng.randrange(20, 100, 10)
     growth = Fraction(100 + percent, 100)
 
@@ -330,23 +421,34 @@ def _savings(rng: random.Random) -> list[tuple]:
             values.append(month(values[-1]))
         return [*values[1:3], values[3] - closing_fee]
 
+    def numbered() -> tuple:
+        limit = 10 * _numbers(rng, split, range(5, 71))[0]
+        return (
+            f"Each month, take the fee first. Then add interest only on the part of the balance above ${limit}.",
+            solve(lambda b: b - fee + (b - fee - limit) * (growth - 1)),
+        )
+
     return _math_variants(
-        "Follow a savings account for three months. The bank's rule says when the monthly fee is taken.",
-        f"The account starts with ${balance}. Each month it earns {percent}% interest on the current balance. "
-        f"The fee is ${fee} per month.",
+        "Follow a savings account for three months. The bank's rule says how the monthly fee and interest work.",
+        f"The account starts with ${balance}. The interest rate is {percent}% per month. The fee is ${fee} per month.",
         [f"What is the balance at the end of month {i}?" for i in (1, 2, 3)],
-        [
-            ("Each month, take the fee first and then add the interest.", solve(lambda b: (b - fee) * growth)),
-            ("Each month, add the interest first and then take the fee.", solve(lambda b: b * growth - fee)),
-            (
-                "Take no fee in months 1 and 2. At the end of month 3, after adding the interest, take all three fees.",
-                solve(lambda b: b * growth, closing_fee=3 * fee),
-            ),
-        ],
+        _rules(
+            split,
+            [
+                ("Each month, take the fee first and then add the interest.", solve(lambda b: (b - fee) * growth)),
+                ("Each month, add the interest first and then take the fee.", solve(lambda b: b * growth - fee)),
+                (
+                    "Take no fee in months 1 and 2. At the end of month 3, after adding the interest, take all three fees.",
+                    solve(lambda b: b * growth, closing_fee=3 * fee),
+                ),
+            ],
+            1,
+            numbered,
+        ),
     )
 
 
-def _operation(rng: random.Random) -> list[tuple]:
+def _operation(rng: random.Random, split: str) -> list[tuple]:
     a, b, c = rng.sample(range(2, 10), 3)
 
     def solve(op: Callable[[int, int], int]) -> list:
@@ -355,19 +457,28 @@ def _operation(rng: random.Random) -> list[tuple]:
         w = op(b, v)
         return [u, v, w, w - u]
 
+    def numbered() -> tuple:
+        p, q, r = _numbers(rng, split, range(2, 10), range(2, 10), range(1, 10))
+        return f"x # y = {p}x + {q}y + {r}", solve(lambda x, y: p * x + q * y + r)
+
     return _math_variants(
         "Evaluate a chain of expressions that use the operation #. The rule defines what # means.",
         f"Let u = {a} # {b}, v = u # {c} and w = {b} # v.",
         ["Find u.", "Find v.", "Find w.", "Find w - u."],
-        [
-            ("x # y = 2x + y", solve(lambda x, y: 2 * x + y)),
-            ("x # y = x + 3y", solve(lambda x, y: x + 3 * y)),
-            ("x # y = xy - x", solve(lambda x, y: x * y - x)),
-        ],
+        _rules(
+            split,
+            [
+                ("x # y = 2x + y", solve(lambda x, y: 2 * x + y)),
+                ("x # y = x + 3y", solve(lambda x, y: x + 3 * y)),
+                ("x # y = xy - x", solve(lambda x, y: x * y - x)),
+            ],
+            2,
+            numbered,
+        ),
     )
 
 
-TEMPLATES: dict[str, Callable[[random.Random], list[tuple]]] = {
+TEMPLATES: dict[str, Callable[[random.Random, str], list[tuple]]] = {
     "prices": _prices,
     "stock": _stock,
     "bill": _bill,
@@ -377,21 +488,21 @@ TEMPLATES: dict[str, Callable[[random.Random], list[tuple]]] = {
 }
 
 
-def make_tasks(template: str, seed: int) -> list[MultiStepTask]:
-    """Return the same task once per possible rule."""
-    rng = random.Random(f"{template}/{seed}")
+def make_tasks(template: str, seed: int, split: str = "train") -> list[MultiStepTask]:
+    """Return the same task under three or four rules of one split."""
+    rng = random.Random(f"{template}/{split}/{seed}")
     while True:
         tasks = [
-            MultiStepTask(f"{template}/{seed}/{i}", template, *variant)
-            for i, variant in enumerate(TEMPLATES[template](rng))
+            MultiStepTask(f"{template}/{split}{seed}/{i}", template, *variant)
+            for i, variant in enumerate(TEMPLATES[template](rng, split))
         ]
         if len({(t.steps[-1].key.answer, t.steps[-1].key.tests) for t in tasks}) == len(tasks):
             return tasks  # otherwise two rules happen to agree on these numbers, so draw again
 
 
 def sample() -> list[MultiStepTask]:
-    """Return two tasks per template that differ only in their rule."""
-    return [t for i, name in enumerate(TEMPLATES) for j, t in enumerate(make_tasks(name, 0)) if j != i % 3]
+    """Return two test tasks per template that differ only in their rule: the test-only kind and one with numbers."""
+    return [task for name in TEMPLATES for task in make_tasks(name, 0, "test")[:2]]
 
 
 def _review_page(tasks: list[MultiStepTask]) -> str:

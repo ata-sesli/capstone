@@ -62,6 +62,12 @@ def test_the_general_mind_decides_and_hears_what_went_wrong():
     assert [t.decision for t in step.trials] == ["Add them.", "Use plus."]
 
 
+def test_the_general_mind_is_told_not_to_give_the_solution():
+    math = Work.single(Item("m", "t", "math", "What is 1 + 1?"))
+    assert "Do not calculate" in text(State(math).deciding())
+    assert "Do not write any code" in text(State(WORK).deciding())
+
+
 FIRST = "def one():\n    return 1\n"
 SECOND = f"{FIRST}\n\ndef two():\n    return one() + 1\n"
 STEPS = Work(

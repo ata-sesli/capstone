@@ -15,10 +15,10 @@ from pathlib import Path
 from capstone import sandbox
 from capstone.data import Example, Item, load_benchmarks
 from capstone.loop import Work
-from capstone.multistep import TEMPLATES, make_tasks
+from capstone.multistep import SPLITS, TEMPLATES, make_tasks
 from capstone.verify import score_hidden
 
-SEEDS = 25  # [Choice] variations of each multi-step template
+SEEDS = 25  # [Choice] variations of each multi-step template in each split
 
 
 def empty_version(source: str) -> str:
@@ -50,7 +50,7 @@ def _fenced(code: str) -> str:
 def code_examples() -> list[Example]:
     """All code items of the benchmarks, and every step of the multi-step code tasks."""
     examples = [e for split in load_benchmarks().values() for e in split if e.item.domain == "code"]
-    for task in (t for name in TEMPLATES for seed in range(SEEDS) for t in make_tasks(name, seed)):
+    for task in (t for name in TEMPLATES for split in SPLITS for i in range(SEEDS) for t in make_tasks(name, i, split)):
         if task.domain == "code":
             items: tuple[Item, ...] = Work.multi_step(task, rule_visible=True).items
             examples += [Example(item, step.key) for item, step in zip(items, task.steps, strict=True)]

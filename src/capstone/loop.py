@@ -192,7 +192,10 @@ class State:
 
     def deciding(self, previous: Attempt | None = None) -> Request:
         """Ask G for instructions. G reads the memory, not the module."""
-        product = "code" if self.work.domain == "code" else "solution"
+        if self.work.domain == "code":
+            product, limit = "code", "Do not write any code, not even one line"
+        else:
+            product, limit = "solution", "Do not calculate anything and do not state any result"
         text = [
             self.work.general,
             _section("Current step", self.work.titles[self.step]),
@@ -202,7 +205,8 @@ class State:
             (
                 f"You are the lead. A small model writes the {product}. Tell it in a few short sentences how to do "
                 "this step: the approach, the rules it must follow and the mistakes to avoid"
-                f"{', including what to correct now' if previous else ''}. Do not write the {product} yourself."
+                f"{', including what to correct now' if previous else ''}. State each rule with its exact values. "
+                f"{limit}: the small model must do that itself."
             ),
         ]
         return Request("general", _user(text))

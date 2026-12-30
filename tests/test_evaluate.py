@@ -104,7 +104,7 @@ def test_all_steps_of_a_multi_step_task_must_be_right(tmp_path):
 
 
 def test_the_rule_is_hidden_from_the_runtime_only():
-    shown, hidden = (multistep_tasks(1, rule_visible=v)[0].work for v in (True, False))
+    shown, hidden = (multistep_tasks(1, "test", rule_visible=v)[0].work for v in (True, False))
     assert shown.general == hidden.general and "Rule:" in hidden.general
     assert "Rule:" in shown.runtime[0] and "Rule:" not in hidden.runtime[0]
 
@@ -130,3 +130,36 @@ def test_the_wrong_version_keeps_the_functions_but_not_their_work():
     source = "import math\n\nclass A:\n    def f(self):\n        return 1\n\ndef g(x):\n    return x\n"
     wrong = empty_version(source)
     assert "import math" in wrong and "def g(x):" in wrong and "return x" not in wrong and "return 1" not in wrong
+
+
+def test_multi_step_tasks_come_from_the_requested_split():
+    report = {"excluded": [], "bad_public_tests": {}}
+    for split in ("validation", "test"):
+        tasks = evaluate.load_tasks("multistep-hidden-rule", split, report, seed=0, limit=10)
+        assert len(tasks) == 10 and all(f"/{split}" in t.work.id for t in tasks)
+
+
+@pytest.mark.parametrize(
+    ("domain", "decision", "revealed"),
+    [
+        ("math", "Take the fee first, then add the interest.", False),
+        ("math", "Start from 2,000 and take 40.", False),  # both numbers are in the question
+        ("math", "That gives 2,000 + 100 - 40 = **2,060**.", True),
+        ("math", "The balance is $2{,}060$.", True),
+        ("math", "Do not confuse it with 12060 or 2060.5.", False),
+        ("code", "Use `sum` and skip negative prices.", False),
+        ("code", "Write this:\n```python\nreturn a + b\n```", True),
+        ("code", "Start with `def add(a, b):` and return the sum.", True),
+    ],
+)
+def test_instructions_that_hold_the_solution_are_found(domain, decision, revealed):
+    assert evaluate.reveals_solution(domain, decision, "2060", "Balance 2000, fee 40.") is revealed
+
+
+def test_the_summary_counts_instructions_that_hold_the_solution(tmp_path):
+    out = tmp_path / "b1.jsonl"
+    models = {"general": Fake([(GOOD, GOOD), ("Add them.", "Add them.")]), "runtime": Fake([(GOOD, GOOD)] * 2)}
+    run_arm("B1", [task(0), task(1)], models, out, {}, batch=2)
+    assert summarize(rows(out))["instructions_with_solution"] == 0.5
+    run_arm("B6", [task(0)], models, tmp_path / "b6.jsonl", {}, batch=1)
+    assert "instructions_with_solution" not in summarize(rows(tmp_path / "b6.jsonl"))
