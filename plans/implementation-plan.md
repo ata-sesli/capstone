@@ -1,6 +1,6 @@
 # Implementation plan: frozen general mind with swappable domain runtimes
 
-Date: 26 December 2026. Status: tasks 1–4 are done, except for the open points listed under task 4.
+Date: 26 December 2026. Status: tasks 1–4 are done, except for the open points listed under task 4. Task 7 has been piloted; see the checklist in section 6.
 Source: `documents/hiyerarsik_birlesim_tr_v2_duzeltilmis.pdf` (5 November 2026 revision). The proposal PDF was not used.
 Training location: Google Colab. The Mac is only for writing code and running small tests.
 
@@ -155,6 +155,26 @@ The up bridge maps memory `[16, 1536]` plus the event vector `[1536]` to `Z [16,
 
 Each task lists what must be true before moving on. Write the tests first.
 
+Progress on 30 December 2026. A box is ticked only when the whole task is done.
+
+- [x] 1. Data and math checker
+- [x] 2. Interface and bridges
+- [x] 3. Slot memory and rule controller
+- [x] 4. Code checker, loop and text baselines (open points are listed there)
+- [ ] 5. Stage 1 and cost measurement
+- [ ] 6. Stage 2: up bridge
+- [ ] 7. Stage 3: down bridge and learned controller. Only `P↓` has been piloted, ahead of tasks 5 and 6 and without LoRA:
+  - [x] carry one unseen rule in a known pattern
+  - [x] carry exact numbers, and most exact words
+  - [ ] carry several rules, or the needed one of several
+  - [ ] carry new kinds of rules
+- [ ] 8. Stage 4: acceptance
+- [ ] 9. Second runtime and swapping
+- [ ] 10. Remaining baselines and ablations
+- [ ] 11. AS1–AS4
+- [ ] 12. AS5: library version update
+- [ ] 13. Optional: reinforcement learning on `P↓`
+
 ### Phase A: working system without learned communication
 
 **1. Data and math checker** (`data.py`, `verify.py`, `multistep.py`)
@@ -285,7 +305,21 @@ No code from the datasets, the tasks or a model is run in this task.
   - In the last version every number of the unseen rules arrived exactly, in both seeds. It solved 60 of 60 training tasks, and 0 of 120 when G was given a wrong rule. It took 0.2 s per task.
   - All 16 remaining failures are wrong words in status texts: 53 and 47 of 60 words were right. Copying words alone gave 56 of 60. A likely cause, not tested, is that numbers now take part of the same 4,000 copying steps.
   - Limits: the four rule patterns are the same as in training and the tasks have one step. The earlier `P↓` was not tried with the copying practice, so the share of the word vectors in the gain is unknown.
-  - Open: a longer copying practice, several rules at once, and new kinds of rules.
+  - Open: a longer copying practice. The next entry tests several rules at once and new kinds of rules.
+- **Several rules and new kinds of rules (30 December 2026, L4, 4-bit G, no LoRA).** The bridges above were tested on harder tasks, then trained further on 21 other rule kinds with varied wording and 1 to 5 visible rules. A second version reads G's tokens three times instead of once. One seed each. See `results/bridge-hard-rules-l4.json` and `notebooks/kopru_zor.ipynb`.
+
+  | System | One rule (40) | Two rules (30) | Four rules (30) | One of four (40) | New kinds (60) | Earlier test (120) |
+  |---|---|---|---|---|---|---|
+  | B1 | 36 | 25 | 27 | 39 | 60 | not run |
+  | `P↓` before, 2 seeds | 13 / 1 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 115 / 111 |
+  | `P↓`, varied training, 90 minutes | 34 | 0 | 0 | 1 | 1 | 104 |
+  | `P↓`, three reading passes, 45 more minutes | 33 | 1 | 0 | 2 | 2 | 108 |
+
+  - **`P↓` does not work yet with several rules or new kinds of rules.** Varied training fixed the dependence on the wording of the tasks, but not these two.
+  - With four visible rules, R nearly always wrote the right kind of rule, but with wrong values: 45 of 117 values were right with one pass and 52 of 114 with three, against 114 of 120 when only one rule was visible. Many wrong values also occur in a neighbouring rule.
+  - Three reading passes gave no clear gain. The run was short, so this does not rule them out.
+  - B1 solves the same tasks, so G understands them and R can carry them out. The loss is in the handover.
+  - Next idea, not built or tested: add 32 learned slots after the request in G's input, so that G's own layers choose what to pass on. This must fit in memory, because gradients then pass back through G.
 - Train `P↓` and `g` with the task loss, the sparsity loss (Eq. 13) and the added runtime loss (section 3, item 6).
 - Train on retries as well as first attempts: G reads the `Z` of a failed attempt and sends a new `C`, and the runtime loss is on the reference output given that `C`, the failed attempt and its error.
 - Candidates come from the rule layer; the learned layer ranks them and writes deltas.

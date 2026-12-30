@@ -1,0 +1,1043 @@
+{
+ "commit": "f0555ad, with bridge.py and train.py from 1b24fb3",
+ "gpu": "L4",
+ "trained": "down bridge only; G (4-bit) and R frozen, no LoRA; one seed per new bridge",
+ "systems": {
+  "kopru-0, kopru-1": "WordBridge from bridge-words-a100.json (sayi, seeds 0 and 1), no new training",
+  "cesitli-0": "WordBridge trained from kopru-0 on varied tasks: 21 rule kinds, 1 to 5 visible rules, 1 to 4 needed, varied wording",
+  "gecis-0": "cesitli-0 with two extra reading passes (three in total, 56.2M parameters), trained further on the same kind of tasks",
+  "B1": "G hands over in text; run once on these sets"
+ },
+ "sets": {
+  "onceki120": "the 120 one-rule tasks of the earlier tests, in their original wording",
+  "tek": "1 rule, 1 function",
+  "iki": "2 rules, 2 functions",
+  "dort": "4 rules, 4 functions",
+  "sec": "4 visible rules, 1 needed",
+  "yeni": "4 rule kinds that no training used",
+  "yeni-yanlis": "yeni, with G given a wrong rule",
+  "ayar": "60 tasks like the varied training, with unseen texts"
+ },
+ "columns": {
+  "dogru": "tasks solved",
+  "gorev": "tasks",
+  "fonksiyon": "functions right",
+  "fonksiyon_sayisi": "functions; 0 where not counted",
+  "aile": "right and total by rule kind",
+  "sn": "seconds per task",
+  "kesilen": "answers cut off at the output limit"
+ },
+ "incomplete": "kopru-1 on yeni-yanlis was stopped early and has no totals",
+ "training": {
+  "cesitli-0": {
+   "minutes": 90,
+   "steps": 2781,
+   "lr": 0.001,
+   "curve": [
+    {
+     "minute": 1,
+     "step": 20,
+     "training": 1.0081,
+     "held_out": 1.0962
+    },
+    {
+     "minute": 6,
+     "step": 176,
+     "training": 0.6305,
+     "held_out": 0.617
+    },
+    {
+     "minute": 11,
+     "step": 329,
+     "training": 0.3926,
+     "held_out": 0.4664
+    },
+    {
+     "minute": 16,
+     "step": 484,
+     "training": 0.2841,
+     "held_out": 0.3752
+    },
+    {
+     "minute": 21,
+     "step": 639,
+     "training": 0.2236,
+     "held_out": 0.3044
+    },
+    {
+     "minute": 26,
+     "step": 792,
+     "training": 0.1747,
+     "held_out": 0.2817
+    },
+    {
+     "minute": 31,
+     "step": 948,
+     "training": 0.1518,
+     "held_out": 0.2278
+    },
+    {
+     "minute": 36,
+     "step": 1102,
+     "training": 0.1362,
+     "held_out": 0.206
+    },
+    {
+     "minute": 41,
+     "step": 1256,
+     "training": 0.1222,
+     "held_out": 0.1867
+    },
+    {
+     "minute": 46,
+     "step": 1412,
+     "training": 0.1106,
+     "held_out": 0.181
+    },
+    {
+     "minute": 51,
+     "step": 1566,
+     "training": 0.1088,
+     "held_out": 0.1687
+    },
+    {
+     "minute": 56,
+     "step": 1724,
+     "training": 0.0905,
+     "held_out": 0.1556
+    },
+    {
+     "minute": 61,
+     "step": 1878,
+     "training": 0.0889,
+     "held_out": 0.1501
+    },
+    {
+     "minute": 66,
+     "step": 2035,
+     "training": 0.0833,
+     "held_out": 0.1352
+    },
+    {
+     "minute": 71,
+     "step": 2188,
+     "training": 0.0881,
+     "held_out": 0.1327
+    },
+    {
+     "minute": 76,
+     "step": 2344,
+     "training": 0.0799,
+     "held_out": 0.1276
+    },
+    {
+     "minute": 81,
+     "step": 2500,
+     "training": 0.0771,
+     "held_out": 0.1185
+    },
+    {
+     "minute": 86,
+     "step": 2654,
+     "training": 0.0781,
+     "held_out": 0.119
+    }
+   ]
+  },
+  "gecis-0": {
+   "minutes": 45,
+   "steps": 1319,
+   "lr": "0.0001 for the first pass, 0.0003 for the new passes",
+   "curve": [
+    {
+     "minute": 1,
+     "step": 20,
+     "training": 0.0743,
+     "held_out": 0.1348
+    },
+    {
+     "minute": 6,
+     "step": 170,
+     "training": 0.0926,
+     "held_out": 0.1598
+    },
+    {
+     "minute": 11,
+     "step": 318,
+     "training": 0.0889,
+     "held_out": 0.1385
+    },
+    {
+     "minute": 16,
+     "step": 466,
+     "training": 0.0832,
+     "held_out": 0.1324
+    },
+    {
+     "minute": 21,
+     "step": 612,
+     "training": 0.0851,
+     "held_out": 0.1308
+    },
+    {
+     "minute": 26,
+     "step": 758,
+     "training": 0.0787,
+     "held_out": 0.1204
+    },
+    {
+     "minute": 31,
+     "step": 906,
+     "training": 0.0701,
+     "held_out": 0.1195
+    },
+    {
+     "minute": 36,
+     "step": 1054,
+     "training": 0.0696,
+     "held_out": 0.1148
+    },
+    {
+     "minute": 41,
+     "step": 1200,
+     "training": 0.0688,
+     "held_out": 0.1092
+    }
+   ]
+  },
+  "gecis-0, stopped after 16 minutes": {
+   "lr": 0.001,
+   "curve": [
+    {
+     "minute": 1,
+     "step": 20,
+     "training": 0.0809,
+     "held_out": 0.1777
+    },
+    {
+     "minute": 6,
+     "step": 170,
+     "training": 0.1862,
+     "held_out": 0.3127
+    },
+    {
+     "minute": 11,
+     "step": 318,
+     "training": 0.1681,
+     "held_out": 0.2383
+    },
+    {
+     "minute": 16,
+     "step": 466,
+     "training": 0.1641,
+     "held_out": 0.2614
+    }
+   ]
+  }
+ },
+ "rule_values_written_correctly": {
+  "note": "values of the needed rule in R's first answer, counted only where the rule could be read",
+  "cesitli-0": {
+   "tek": "114/120",
+   "sec": "45/117"
+  },
+  "gecis-0": {
+   "tek": "114/120",
+   "sec": "52/114"
+  }
+ },
+ "results": {
+  "kopru-0": {
+   "onceki120": {
+    "dogru": 115,
+    "gorev": 120,
+    "fonksiyon": 0,
+    "fonksiyon_sayisi": 0,
+    "aile": {},
+    "sn": 0.28,
+    "kesilen": 0
+   },
+   "tek": {
+    "dogru": 13,
+    "gorev": 40,
+    "fonksiyon": 13,
+    "fonksiyon_sayisi": 40,
+    "aile": {
+     "islem": [
+      0,
+      10
+     ],
+     "kargo": [
+      9,
+      10
+     ],
+     "etiket": [
+      4,
+      10
+     ],
+     "kimlik": [
+      0,
+      10
+     ]
+    },
+    "sn": 2.94,
+    "kesilen": 1
+   },
+   "iki": {
+    "dogru": 0,
+    "gorev": 30,
+    "fonksiyon": 0,
+    "fonksiyon_sayisi": 60,
+    "aile": {
+     "kargo": [
+      0,
+      15
+     ],
+     "kimlik": [
+      0,
+      15
+     ],
+     "etiket": [
+      0,
+      15
+     ],
+     "islem": [
+      0,
+      15
+     ]
+    },
+    "sn": 11.3,
+    "kesilen": 5
+   },
+   "dort": {
+    "dogru": 0,
+    "gorev": 30,
+    "fonksiyon": 0,
+    "fonksiyon_sayisi": 120,
+    "aile": {
+     "islem": [
+      0,
+      30
+     ],
+     "kargo": [
+      0,
+      30
+     ],
+     "etiket": [
+      0,
+      30
+     ],
+     "kimlik": [
+      0,
+      30
+     ]
+    },
+    "sn": 5.15,
+    "kesilen": 1
+   },
+   "sec": {
+    "dogru": 0,
+    "gorev": 40,
+    "fonksiyon": 0,
+    "fonksiyon_sayisi": 40,
+    "aile": {
+     "islem": [
+      0,
+      10
+     ],
+     "kimlik": [
+      0,
+      10
+     ],
+     "etiket": [
+      0,
+      10
+     ],
+     "kargo": [
+      0,
+      10
+     ]
+    },
+    "sn": 10.94,
+    "kesilen": 6
+   },
+   "yeni": {
+    "dogru": 0,
+    "gorev": 60,
+    "fonksiyon": 0,
+    "fonksiyon_sayisi": 60,
+    "aile": {
+     "puan": [
+      0,
+      15
+     ],
+     "kutu": [
+      0,
+      15
+     ],
+     "cerceve": [
+      0,
+      15
+     ],
+     "siralama": [
+      0,
+      15
+     ]
+    },
+    "sn": 9.29,
+    "kesilen": 5
+   },
+   "yeni-yanlis": {
+    "dogru": 0,
+    "gorev": 60,
+    "fonksiyon": 0,
+    "fonksiyon_sayisi": 60,
+    "aile": {
+     "puan": [
+      0,
+      15
+     ],
+     "kutu": [
+      0,
+      15
+     ],
+     "cerceve": [
+      0,
+      15
+     ],
+     "siralama": [
+      0,
+      15
+     ]
+    },
+    "sn": 6.49,
+    "kesilen": 4
+   }
+  },
+  "kopru-1": {
+   "onceki120": {
+    "dogru": 111,
+    "gorev": 120,
+    "fonksiyon": 0,
+    "fonksiyon_sayisi": 0,
+    "aile": {},
+    "sn": 0.24,
+    "kesilen": 0
+   },
+   "tek": {
+    "dogru": 1,
+    "gorev": 40,
+    "fonksiyon": 1,
+    "fonksiyon_sayisi": 40,
+    "aile": {
+     "kimlik": [
+      0,
+      10
+     ],
+     "islem": [
+      0,
+      10
+     ],
+     "etiket": [
+      0,
+      10
+     ],
+     "kargo": [
+      1,
+      10
+     ]
+    },
+    "sn": 5.39,
+    "kesilen": 1
+   },
+   "iki": {
+    "dogru": 0,
+    "gorev": 30,
+    "fonksiyon": 0,
+    "fonksiyon_sayisi": 60,
+    "aile": {
+     "islem": [
+      0,
+      15
+     ],
+     "kimlik": [
+      0,
+      15
+     ],
+     "etiket": [
+      0,
+      15
+     ],
+     "kargo": [
+      0,
+      15
+     ]
+    },
+    "sn": 8.55,
+    "kesilen": 3
+   },
+   "dort": {
+    "dogru": 0,
+    "gorev": 30,
+    "fonksiyon": 0,
+    "fonksiyon_sayisi": 120,
+    "aile": {
+     "etiket": [
+      0,
+      30
+     ],
+     "kimlik": [
+      0,
+      30
+     ],
+     "islem": [
+      0,
+      30
+     ],
+     "kargo": [
+      0,
+      30
+     ]
+    },
+    "sn": 7.96,
+    "kesilen": 4
+   },
+   "sec": {
+    "dogru": 0,
+    "gorev": 40,
+    "fonksiyon": 0,
+    "fonksiyon_sayisi": 40,
+    "aile": {
+     "kimlik": [
+      0,
+      10
+     ],
+     "islem": [
+      0,
+      10
+     ],
+     "etiket": [
+      0,
+      10
+     ],
+     "kargo": [
+      0,
+      10
+     ]
+    },
+    "sn": 13.73,
+    "kesilen": 6
+   },
+   "yeni": {
+    "dogru": 0,
+    "gorev": 60,
+    "fonksiyon": 0,
+    "fonksiyon_sayisi": 60,
+    "aile": {
+     "puan": [
+      0,
+      15
+     ],
+     "kutu": [
+      0,
+      15
+     ],
+     "cerceve": [
+      0,
+      15
+     ],
+     "siralama": [
+      0,
+      15
+     ]
+    },
+    "sn": 8.76,
+    "kesilen": 7
+   }
+  },
+  "cesitli-0": {
+   "ayar": {
+    "dogru": 19,
+    "gorev": 60,
+    "fonksiyon": 0,
+    "fonksiyon_sayisi": 0,
+    "aile": {},
+    "sn": 0.99,
+    "kesilen": 0
+   },
+   "onceki120": {
+    "dogru": 104,
+    "gorev": 120,
+    "fonksiyon": 0,
+    "fonksiyon_sayisi": 0,
+    "aile": {},
+    "sn": 0.24,
+    "kesilen": 0
+   },
+   "tek": {
+    "dogru": 34,
+    "gorev": 40,
+    "fonksiyon": 34,
+    "fonksiyon_sayisi": 40,
+    "aile": {
+     "islem": [
+      10,
+      10
+     ],
+     "kargo": [
+      10,
+      10
+     ],
+     "kimlik": [
+      10,
+      10
+     ],
+     "etiket": [
+      4,
+      10
+     ]
+    },
+    "sn": 0.5,
+    "kesilen": 0
+   },
+   "iki": {
+    "dogru": 0,
+    "gorev": 30,
+    "fonksiyon": 14,
+    "fonksiyon_sayisi": 60,
+    "aile": {
+     "islem": [
+      5,
+      15
+     ],
+     "kargo": [
+      6,
+      15
+     ],
+     "etiket": [
+      1,
+      15
+     ],
+     "kimlik": [
+      2,
+      15
+     ]
+    },
+    "sn": 1.12,
+    "kesilen": 0
+   },
+   "dort": {
+    "dogru": 0,
+    "gorev": 30,
+    "fonksiyon": 2,
+    "fonksiyon_sayisi": 120,
+    "aile": {
+     "kargo": [
+      0,
+      30
+     ],
+     "etiket": [
+      2,
+      30
+     ],
+     "kimlik": [
+      0,
+      30
+     ],
+     "islem": [
+      0,
+      30
+     ]
+    },
+    "sn": 2.42,
+    "kesilen": 0
+   },
+   "sec": {
+    "dogru": 1,
+    "gorev": 40,
+    "fonksiyon": 1,
+    "fonksiyon_sayisi": 40,
+    "aile": {
+     "islem": [
+      0,
+      10
+     ],
+     "kargo": [
+      0,
+      10
+     ],
+     "kimlik": [
+      1,
+      10
+     ],
+     "etiket": [
+      0,
+      10
+     ]
+    },
+    "sn": 0.74,
+    "kesilen": 0
+   },
+   "yeni": {
+    "dogru": 1,
+    "gorev": 60,
+    "fonksiyon": 1,
+    "fonksiyon_sayisi": 60,
+    "aile": {
+     "puan": [
+      0,
+      15
+     ],
+     "kutu": [
+      0,
+      15
+     ],
+     "cerceve": [
+      1,
+      15
+     ],
+     "siralama": [
+      0,
+      15
+     ]
+    },
+    "sn": 0.25,
+    "kesilen": 0
+   },
+   "yeni-yanlis": {
+    "dogru": 0,
+    "gorev": 60,
+    "fonksiyon": 0,
+    "fonksiyon_sayisi": 60,
+    "aile": {
+     "puan": [
+      0,
+      15
+     ],
+     "kutu": [
+      0,
+      15
+     ],
+     "cerceve": [
+      0,
+      15
+     ],
+     "siralama": [
+      0,
+      15
+     ]
+    },
+    "sn": 0.25,
+    "kesilen": 0
+   }
+  },
+  "B1": {
+   "tek": {
+    "dogru": 36,
+    "gorev": 40,
+    "fonksiyon": 36,
+    "fonksiyon_sayisi": 40,
+    "aile": {
+     "islem": [
+      10,
+      10
+     ],
+     "kargo": [
+      10,
+      10
+     ],
+     "etiket": [
+      10,
+      10
+     ],
+     "kimlik": [
+      6,
+      10
+     ]
+    },
+    "sn": 3.11,
+    "kesilen": 0
+   },
+   "iki": {
+    "dogru": 25,
+    "gorev": 30,
+    "fonksiyon": 55,
+    "fonksiyon_sayisi": 60,
+    "aile": {
+     "islem": [
+      15,
+      15
+     ],
+     "kargo": [
+      15,
+      15
+     ],
+     "etiket": [
+      15,
+      15
+     ],
+     "kimlik": [
+      10,
+      15
+     ]
+    },
+    "sn": 4.22,
+    "kesilen": 0
+   },
+   "dort": {
+    "dogru": 27,
+    "gorev": 30,
+    "fonksiyon": 117,
+    "fonksiyon_sayisi": 120,
+    "aile": {
+     "islem": [
+      30,
+      30
+     ],
+     "kargo": [
+      30,
+      30
+     ],
+     "etiket": [
+      30,
+      30
+     ],
+     "kimlik": [
+      27,
+      30
+     ]
+    },
+    "sn": 4.95,
+    "kesilen": 0
+   },
+   "sec": {
+    "dogru": 39,
+    "gorev": 40,
+    "fonksiyon": 39,
+    "fonksiyon_sayisi": 40,
+    "aile": {
+     "islem": [
+      10,
+      10
+     ],
+     "kargo": [
+      10,
+      10
+     ],
+     "etiket": [
+      10,
+      10
+     ],
+     "kimlik": [
+      9,
+      10
+     ]
+    },
+    "sn": 2.89,
+    "kesilen": 0
+   },
+   "yeni": {
+    "dogru": 60,
+    "gorev": 60,
+    "fonksiyon": 60,
+    "fonksiyon_sayisi": 60,
+    "aile": {
+     "puan": [
+      15,
+      15
+     ],
+     "kutu": [
+      15,
+      15
+     ],
+     "cerceve": [
+      15,
+      15
+     ],
+     "siralama": [
+      15,
+      15
+     ]
+    },
+    "sn": 3.27,
+    "kesilen": 0
+   }
+  },
+  "gecis-0": {
+   "ayar": {
+    "dogru": 19,
+    "gorev": 60,
+    "fonksiyon": 0,
+    "fonksiyon_sayisi": 0,
+    "aile": {},
+    "sn": 0.97,
+    "kesilen": 0
+   },
+   "sec": {
+    "dogru": 2,
+    "gorev": 40,
+    "fonksiyon": 2,
+    "fonksiyon_sayisi": 40,
+    "aile": {
+     "islem": [
+      0,
+      10
+     ],
+     "kargo": [
+      1,
+      10
+     ],
+     "kimlik": [
+      1,
+      10
+     ],
+     "etiket": [
+      0,
+      10
+     ]
+    },
+    "sn": 0.67,
+    "kesilen": 0
+   },
+   "iki": {
+    "dogru": 1,
+    "gorev": 30,
+    "fonksiyon": 15,
+    "fonksiyon_sayisi": 60,
+    "aile": {
+     "islem": [
+      3,
+      15
+     ],
+     "kargo": [
+      6,
+      15
+     ],
+     "etiket": [
+      2,
+      15
+     ],
+     "kimlik": [
+      4,
+      15
+     ]
+    },
+    "sn": 0.9,
+    "kesilen": 0
+   },
+   "dort": {
+    "dogru": 0,
+    "gorev": 30,
+    "fonksiyon": 1,
+    "fonksiyon_sayisi": 120,
+    "aile": {
+     "kargo": [
+      0,
+      30
+     ],
+     "etiket": [
+      0,
+      30
+     ],
+     "kimlik": [
+      1,
+      30
+     ],
+     "islem": [
+      0,
+      30
+     ]
+    },
+    "sn": 1.89,
+    "kesilen": 0
+   },
+   "tek": {
+    "dogru": 33,
+    "gorev": 40,
+    "fonksiyon": 33,
+    "fonksiyon_sayisi": 40,
+    "aile": {
+     "islem": [
+      10,
+      10
+     ],
+     "kargo": [
+      10,
+      10
+     ],
+     "kimlik": [
+      10,
+      10
+     ],
+     "etiket": [
+      3,
+      10
+     ]
+    },
+    "sn": 0.51,
+    "kesilen": 0
+   },
+   "yeni": {
+    "dogru": 2,
+    "gorev": 60,
+    "fonksiyon": 2,
+    "fonksiyon_sayisi": 60,
+    "aile": {
+     "puan": [
+      1,
+      15
+     ],
+     "kutu": [
+      0,
+      15
+     ],
+     "cerceve": [
+      1,
+      15
+     ],
+     "siralama": [
+      0,
+      15
+     ]
+    },
+    "sn": 0.25,
+    "kesilen": 0
+   },
+   "onceki120": {
+    "dogru": 108,
+    "gorev": 120,
+    "fonksiyon": 0,
+    "fonksiyon_sayisi": 0,
+    "aile": {},
+    "sn": 0.24,
+    "kesilen": 0
+   },
+   "yeni-yanlis": {
+    "dogru": 0,
+    "gorev": 60,
+    "fonksiyon": 0,
+    "fonksiyon_sayisi": 60,
+    "aile": {
+     "puan": [
+      0,
+      15
+     ],
+     "kutu": [
+      0,
+      15
+     ],
+     "cerceve": [
+      0,
+      15
+     ],
+     "siralama": [
+      0,
+      15
+     ]
+    },
+    "sn": 0.25,
+    "kesilen": 0
+   }
+  }
+ }
+}
