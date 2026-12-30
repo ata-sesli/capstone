@@ -1,0 +1,282 @@
+{
+  "commit": "f0555ad",
+  "gpu": "A100",
+  "trained": "down bridge only; G (4-bit) and R frozen, no LoRA",
+  "bridge": "reads G's last layer and G's input word vectors; 32 vectors, 18.4M parameters (WordBridge)",
+  "test": "the same 120 tasks and 16,500 training tasks as bridge-many-rules-a100.json, which also holds B1 and the earlier bridge",
+  "runs": {
+    "words": {
+      "steps": 6000,
+      "batch": 16,
+      "lr": 0.001,
+      "copying": null,
+      "seeds": [
+        0,
+        1
+      ]
+    },
+    "word copying": {
+      "copying": "4,000 steps, batch 32, 1 to 4 random words; then 6,000 rule steps, batch 16, with 16 copying examples every 4th step",
+      "lr": 0.001,
+      "seeds": [
+        0
+      ]
+    },
+    "word and number copying": {
+      "copying": "as above, but each item is a word or a number from 1 to 500 with equal chance",
+      "lr": 0.001,
+      "seeds": [
+        0,
+        1
+      ]
+    }
+  },
+  "names": {
+    "kelime-*-N": "words, seed N",
+    "isinma-*-0": "word copying, seed 0",
+    "sayi-*-N": "word and number copying, seed N",
+    "*-yeni-*": "unseen rules",
+    "*-gorulmus-*": "60 training tasks",
+    "*-yanlis-*": "G given a wrong rule; kural and parca are measured against that wrong rule"
+  },
+  "columns": {
+    "islem": "operation (math)",
+    "kargo": "shipping (code)",
+    "etiket": "status text (code)",
+    "kimlik": "identifier (code)",
+    "toplam": "all",
+    "kural": "rule written down exactly, first attempt",
+    "parca": "values of the rule written down correctly, first attempt",
+    "sn": "seconds per task"
+  },
+  "systems": {
+    "kelime-yeni-0": {
+      "islem": "30/30",
+      "kargo": "20/30",
+      "etiket": "0/30",
+      "kimlik": "29/30",
+      "toplam": "79/120",
+      "kural": "%66",
+      "parca": "%81",
+      "sn": 0.2124190367416664
+    },
+    "kelime-gorulmus-0": {
+      "islem": "15/15",
+      "kargo": "8/12",
+      "etiket": "0/18",
+      "kimlik": "15/15",
+      "toplam": "38/60",
+      "kural": "%63",
+      "parca": "%78",
+      "sn": 0.21662547308333538
+    },
+    "kelime-yanlis-0": {
+      "islem": "0/30",
+      "kargo": "0/30",
+      "etiket": "0/30",
+      "kimlik": "0/30",
+      "toplam": "0/120",
+      "kural": "%66",
+      "parca": "%81",
+      "sn": 0.20533298613333575
+    },
+    "kelime-yeni-1": {
+      "islem": "2/30",
+      "kargo": "8/30",
+      "etiket": "0/30",
+      "kimlik": "27/30",
+      "toplam": "37/120",
+      "kural": "%31",
+      "parca": "%68",
+      "sn": 0.19848295699166557
+    },
+    "isinma-yeni-0": {
+      "islem": "30/30",
+      "kargo": "20/30",
+      "etiket": "24/30",
+      "kimlik": "3/30",
+      "toplam": "77/120",
+      "kural": "%64",
+      "parca": "%88",
+      "sn": 0.19615326214999793
+    },
+    "isinma-gorulmus-0": {
+      "islem": "15/15",
+      "kargo": "8/12",
+      "etiket": "16/18",
+      "kimlik": "6/15",
+      "toplam": "45/60",
+      "kural": "%75",
+      "parca": "%92",
+      "sn": 0.2113780082999862
+    },
+    "isinma-yanlis-0": {
+      "islem": "0/30",
+      "kargo": "0/30",
+      "etiket": "0/30",
+      "kimlik": "0/30",
+      "toplam": "0/120",
+      "kural": "%63",
+      "parca": "%88",
+      "sn": 0.19729029612500806
+    },
+    "sayi-yeni-0": {
+      "islem": "30/30",
+      "kargo": "30/30",
+      "etiket": "24/30",
+      "kimlik": "30/30",
+      "toplam": "114/120",
+      "kural": "%95",
+      "parca": "%98",
+      "sn": 0.20590846095000567
+    },
+    "sayi-gorulmus-0": {
+      "islem": "15/15",
+      "kargo": "12/12",
+      "etiket": "18/18",
+      "kimlik": "15/15",
+      "toplam": "60/60",
+      "kural": "%100",
+      "parca": "%100",
+      "sn": 0.2206991188166588
+    },
+    "sayi-yanlis-0": {
+      "islem": "0/30",
+      "kargo": "0/30",
+      "etiket": "0/30",
+      "kimlik": "0/30",
+      "toplam": "0/120",
+      "kural": "%95",
+      "parca": "%98",
+      "sn": 0.2052931523583311
+    },
+    "sayi-yeni-1": {
+      "islem": "30/30",
+      "kargo": "30/30",
+      "etiket": "20/30",
+      "kimlik": "30/30",
+      "toplam": "110/120",
+      "kural": "%92",
+      "parca": "%96",
+      "sn": 0.20415843017499355
+    },
+    "sayi-gorulmus-1": {
+      "islem": "15/15",
+      "kargo": "12/12",
+      "etiket": "18/18",
+      "kimlik": "15/15",
+      "toplam": "60/60",
+      "kural": "%100",
+      "parca": "%100",
+      "sn": 0.2237001841833262
+    },
+    "sayi-yanlis-1": {
+      "islem": "0/30",
+      "kargo": "0/30",
+      "etiket": "0/30",
+      "kimlik": "0/30",
+      "toplam": "0/120",
+      "kural": "%92",
+      "parca": "%96",
+      "sn": 0.204847433733327
+    }
+  },
+  "copied_exactly_of_100": {
+    "isinma-0": {
+      "after practice, practised words": 99,
+      "after practice, unseen words": 96,
+      "after rules, practised words": 100,
+      "after rules, unseen words": 97
+    },
+    "sayi-0": {
+      "after practice, practised words": 53,
+      "after practice, unseen words": 44,
+      "after practice, numbers": 60,
+      "after rules, practised words": 90,
+      "after rules, unseen words": 86,
+      "after rules, numbers": 64
+    },
+    "sayi-1": {
+      "after practice, practised words": 8,
+      "after practice, unseen words": 7,
+      "after practice, numbers": 67,
+      "after rules, practised words": 66,
+      "after rules, unseen words": 60,
+      "after rules, numbers": 100
+    }
+  },
+  "rule_values_unseen_rules": {
+    "sayi-yeni-0": {
+      "correct": {
+        "islem": {
+          "a": "30/30",
+          "b": "30/30",
+          "c": "30/30"
+        },
+        "kargo": {
+          "taban": "30/30",
+          "kilo": "30/30",
+          "sınır": "30/30"
+        },
+        "etiket": {
+          "kelime1": "27/30",
+          "sınır": "30/30",
+          "kelime2": "26/30"
+        },
+        "kimlik": {
+          "harf": "30/30",
+          "ayraç": "30/30",
+          "uzunluk": "30/30"
+        }
+      },
+      "wrong": [
+        "kelime2 belt→bucket",
+        "kelime1 commod→contract",
+        "kelime1 siblings→sips",
+        "kelime2 grid→graph",
+        "kelime1 siblings→sips",
+        "kelime2 with→since",
+        "kelime2 with→we"
+      ]
+    },
+    "sayi-yeni-1": {
+      "correct": {
+        "islem": {
+          "a": "30/30",
+          "b": "30/30",
+          "c": "30/30"
+        },
+        "kargo": {
+          "taban": "30/30",
+          "kilo": "30/30",
+          "sınır": "30/30"
+        },
+        "etiket": {
+          "kelime1": "27/30",
+          "sınır": "30/30",
+          "kelime2": "20/30"
+        },
+        "kimlik": {
+          "harf": "30/30",
+          "ayraç": "30/30",
+          "uzunluk": "30/30"
+        }
+      },
+      "wrong": [
+        "kelime2 belt→square",
+        "kelime2 medium→limited",
+        "kelime2 checked→made",
+        "kelime1 beds→bags",
+        "kelime2 days→years",
+        "kelime2 subl→sull",
+        "kelime1 bata→baje",
+        "kelime2 sede→disable",
+        "kelime2 menu→session",
+        "kelime2 with→make",
+        "kelime2 menu→session",
+        "kelime1 gere→vere",
+        "kelime2 with→how"
+      ]
+    }
+  }
+}

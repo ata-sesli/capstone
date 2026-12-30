@@ -39,6 +39,27 @@ class DownBridge(nn.Module):
         return F.normalize(self.out(read), dim=-1) * self.length
 
 
+class WordBridge(DownBridge):
+    """P↓ that also reads the input word vector of each of G's tokens.
+
+    The last layer says what a token means in its context, the word vector says exactly which word it is. States and
+    words of G [B, T, d_G] and mask [B, T] -> C [B, m, d_R]. The parameter names are those of the bridges trained on
+    Colab (results/bridge-words-a100.json), so that their files load directly.
+    """
+
+    def __init__(self, sizes: Sizes):
+        super().__init__(sizes)
+        self.norm_k = nn.LayerNorm(sizes.general)
+        self.key_k = nn.Linear(sizes.general, sizes.width, bias=False)
+        self.value_k = nn.Linear(sizes.general, sizes.width, bias=False)
+
+    def forward(self, states: Tensor, words: Tensor, mask: Tensor) -> Tensor:
+        states, words = self.norm(states.float()), self.norm_k(words.float())
+        queries = self.queries.expand(len(states), -1, -1)
+        keys, values = self.key(states) + self.key_k(words), self.value(states) + self.value_k(words)
+        return F.normalize(self.out(_attend(queries, keys, values, self.heads, mask)), dim=-1) * self.length
+
+
 class LastTokenBridge(nn.Module):
     """P↓ as in Eq. 5, kept for comparison: all m vectors are made from G's last token.
 

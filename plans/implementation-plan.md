@@ -270,9 +270,22 @@ No code from the datasets, the tasks or a model is run in this task.
   | `P↓`, 11,268 rules, 6,000 steps, 2 seeds | 27 / 30 | 28 / 30 | 22 / 17 | 0 / 0 | 77 / 77 | 0.2 |
 
   - `P↓` can transmit an unseen rule. Given a wrong rule, it solved 0 of 120, and in the long run R wrote down exactly that wrong rule in 76 of the 90 tasks without status texts.
-  - It does not transmit exact words yet: status texts scored 0, also on rules from training (0 of 18). All identifier errors were in the length; the case and the joining symbol were always right.
+  - It does not transmit exact words: status texts scored 0, also on rules from training (0 of 18). All identifier errors were in the length; the case and the joining symbol were always right.
   - Limits: the unseen rules are new values in the same four patterns, the tasks have one step, and the long run has two seeds. The training targets skip R's reasoning, so R answers without it; this explains part of the speed difference.
-  - Open: exact words, new kinds of rules, and the multi-step tasks with this training.
+  - Open: new kinds of rules, and the multi-step tasks with this training. The next entry follows up on exact words.
+- **Exact words and numbers (30 December 2026, A100, 4-bit G, no LoRA).** Same tasks and test as the many-rules pilot. The new `P↓` (`WordBridge`) also reads G's input word vectors. Before the rules it practises copying random words and numbers, and it keeps copying in every fourth rule step. See `results/bridge-words-a100.json` and `notebooks/kopru_kelime.ipynb`; the code is in `bridge.py` and `train.py`.
+
+  | System | Operation | Shipping | Identifier | Status text | All (120) |
+  |---|---|---|---|---|---|
+  | B1 | 30 | 30 | 28 | 30 | 118 |
+  | Word vectors, no copying, 2 seeds | 30 / 2 | 20 / 8 | 29 / 27 | 0 / 0 | 79 / 37 |
+  | Word vectors, copying words, 1 seed | 30 | 20 | 3 | 24 | 77 |
+  | Word vectors, copying words and numbers, 2 seeds | 30 / 30 | 30 / 30 | 30 / 30 | 24 / 20 | 114 / 110 |
+
+  - In the last version every number of the unseen rules arrived exactly, in both seeds. It solved 60 of 60 training tasks, and 0 of 120 when G was given a wrong rule. It took 0.2 s per task.
+  - All 16 remaining failures are wrong words in status texts: 53 and 47 of 60 words were right. Copying words alone gave 56 of 60. A likely cause, not tested, is that numbers now take part of the same 4,000 copying steps.
+  - Limits: the four rule patterns are the same as in training and the tasks have one step. The earlier `P↓` was not tried with the copying practice, so the share of the word vectors in the gain is unknown.
+  - Open: a longer copying practice, several rules at once, and new kinds of rules.
 - Train `P↓` and `g` with the task loss, the sparsity loss (Eq. 13) and the added runtime loss (section 3, item 6).
 - Train on retries as well as first attempts: G reads the `Z` of a failed attempt and sends a new `C`, and the runtime loss is on the reference output given that `C`, the failed attempt and its error.
 - Candidates come from the rule layer; the learned layer ranks them and writes deltas.

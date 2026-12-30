@@ -1,7 +1,7 @@
 import pytest
 import torch
 
-from capstone.bridge import Bridges, last_token, prepend
+from capstone.bridge import Bridges, WordBridge, last_token, prepend
 from capstone.contract import Sizes
 from capstone.general_mind import GeneralMind, reading_positions
 from capstone.models import GENERAL, RUNTIME, tiny
@@ -197,3 +197,24 @@ def test_the_summary_vectors_start_apart():
     similarity = out @ out.T
     mean = float((similarity.sum() - similarity.diag().sum()) / (17 * 16))
     assert mean < 0.9  # was 0.9999 with queries at scale 0.02
+
+
+def test_the_word_bridge_has_the_shapes_and_size_of_the_colab_runs():
+    with torch.device("meta"):  # shapes only, nothing is computed
+        sizes = Sizes()
+        bridge = WordBridge(sizes)
+        states = torch.zeros(2, 10, sizes.general)
+        decision = bridge(states, states, torch.ones(2, 10, dtype=torch.long))
+    assert decision.shape == (2, sizes.decision, sizes.runtime)
+    assert round(sum(p.numel() for p in bridge.parameters()) / 1e6, 1) == 18.4
+
+
+def test_the_word_bridge_reads_both_the_states_and_the_words():
+    torch.manual_seed(5)
+    bridge = WordBridge(SIZES)
+    states, words = torch.randn(2, 1, 10, SIZES.general)
+    first = bridge(states, words, MASK[:1])
+    assert not torch.allclose(bridge(states + torch.randn(SIZES.general), words, MASK[:1]), first)
+    assert not torch.allclose(bridge(states, words + torch.randn(SIZES.general), MASK[:1]), first)
+    lengths = first.norm(dim=-1)
+    assert torch.allclose(lengths, torch.full_like(lengths, SIZES.decision_length))
